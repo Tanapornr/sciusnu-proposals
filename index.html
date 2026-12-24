@@ -10,12 +10,12 @@
   <header class="top"><div class="brand"><img class="brand-logo" src="/assets/logo-banner-scius.png" alt="โลโก้โครงการ วมว. ศูนย์มหาวิทยาลัยนเรศวร"><div class="brand-caption"><strong>ระบบเสนอโครงการ วมว.</strong><small>SCIUS NU · Project Proposals</small></div></div><nav class="tabs"><a class="active" href="/">เสนอโครงการ</a><a href="/admin.html">ภาพรวมโครงการ</a></nav></header>
   <div class="hero"><span class="tag">SCIUS NU</span><h1>แบบเสนอโครงการ</h1><p>กรอกข้อมูลโครงการและค่าใช้จ่าย ระบบคำนวณยอดให้ทันที</p></div>
   <form id="form">
-    <section class="card"><div class="card-head"><h2>ข้อมูลโครงการ</h2></div><div class="grid">
-      <label class="wide">ชื่อโครงการ <span class="required">*</span><input name="name" required maxlength="200" placeholder="ชื่อโครงการ"></label>
+    <section class="card proposal-info"><div class="card-head"><h2>ข้อมูลโครงการ</h2><p>ช่องที่มี <span class="required">*</span> จำเป็นต้องกรอก</p></div><div class="grid">
+      <label class="wide">ชื่อโครงการ <span class="required">*</span><input name="name" required maxlength="200" placeholder="ระบุชื่อโครงการ"></label>
       <label>ประเภทโครงการ <span class="required">*</span><select name="type"><option value="ใหม่">โครงการใหม่</option><option value="เดิม">โครงการเดิม</option></select></label>
       <label>การจัดโครงการ <span class="required">*</span><select name="arrangement" id="arrangement"><option value="ครั้งเดียว">โครงการจัดครั้งเดียว</option><option value="หลายกิจกรรม">โครงการจัดหลายกิจกรรม</option></select></label>
-      <label class="wide">วัตถุประสงค์ของโครงการ <span class="required">*</span><textarea name="objectives" required placeholder="วัตถุประสงค์ของโครงการ"></textarea></label>
-      <div class="wide"><span class="field-title">กลุ่มเป้าหมาย <span class="required">*</span></span><div class="target-grid">
+      <label class="wide">วัตถุประสงค์ของโครงการ <span class="required">*</span><textarea name="objectives" required placeholder="ระบุสิ่งที่ต้องการให้เกิดขึ้นจากโครงการ"></textarea></label>
+      <fieldset class="wide target-section"><legend>กลุ่มเป้าหมาย <span class="required">*</span></legend><div class="target-grid">
         <label>นักเรียน (คน)<input class="target-count" name="targetStudents" type="number" min="0" step="1" placeholder="0"></label>
         <label>อาจารย์คณะ (คน)<input class="target-count" name="targetFaculty" type="number" min="0" step="1" placeholder="0"></label>
         <label>คุณครูโรงเรียน (คน)<input class="target-count" name="targetTeachers" type="number" min="0" step="1" placeholder="0"></label>
@@ -25,7 +25,7 @@
       </div></div>
       <label>ระยะเวลาดำเนินงาน <span class="required">*</span><input name="period" required placeholder="1–3 สิงหาคม 2570"></label>
       <label class="proposer-field">ผู้เสนอโครงการ <span class="required">*</span><small>พิมพ์ชื่ออย่างน้อย 2 ตัวอักษร แล้วเลือกชื่อที่แสดง</small><input name="proposer" id="proposer" required autocomplete="off" placeholder="พิมพ์ชื่อเพื่อค้นหา"><div id="proposerSuggestions" class="suggestions hidden" role="listbox"></div></label>
-      <label class="wide">หมายเหตุ<textarea name="notes" placeholder="ถัวเฉลี่ยทุกรายการ"></textarea></label>
+      <label class="wide notes-field">หมายเหตุ <span class="optional-label">(ถ้ามี)</span><textarea name="notes" placeholder="ถัวเฉลี่ยทุกรายการ"></textarea></label>
       <input class="hidden" name="website" tabindex="-1" autocomplete="off">
     </div></section>
     <section class="card"><div class="card-head"><div><h2>รายละเอียดค่าใช้จ่าย</h2><p>เลือกประเภทรายการ แล้วพิมพ์รายละเอียดเพิ่มในช่องข้างกันได้ เช่น “ค่าวิทยากรภายใน” หรือ “ค่าน้ำมันเชื้อเพลิง พิษณุโลก–กรุงเทพ” หากไม่พบรายการ ให้เลือก “ค่าอื่น ๆ” ลบข้อความเดิมในช่องรายละเอียด แล้วพิมพ์รายการที่ต้องการ</p></div></div><div id="activities"></div><button type="button" id="addActivity" class="secondary hidden">＋ เพิ่มรายละเอียดค่าใช้จ่าย / กิจกรรม</button><div class="sum-box"><span>รวมงบประมาณทุกกิจกรรม</span><strong id="grand">0.00 บาท</strong></div></section>
