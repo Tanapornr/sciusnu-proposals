@@ -1,6 +1,6 @@
 const SHEET_ID = '1ivUPdP_ktsbN5tIJenM7MQ5gWtWfSJW7GFzwUjMMMI8';
 const OVERVIEW = 'ภาพรวมโครงการ';
-const HEADERS = ['รหัส', 'วันที่ส่ง', 'ชื่อโครงการ', 'ประเภท', 'วัตถุประสงค์', 'กลุ่มเป้าหมาย', 'ระยะเวลาดำเนินงาน', 'ผู้เสนอโครงการ', 'หน่วยงาน', 'งบประมาณรวม', 'รายละเอียดค่าใช้จ่าย JSON', 'หมายเหตุ', 'สถานะ', 'แท็บรายละเอียด'];
+const HEADERS = ['รหัส', 'วันที่ส่ง', 'ชื่อโครงการ', 'ประเภท', 'วัตถุประสงค์', 'กลุ่มเป้าหมาย', 'ระยะเวลาดำเนินงาน', 'ผู้เสนอโครงการ', 'การจัดโครงการ', 'งบประมาณรวม', 'รายละเอียดค่าใช้จ่าย JSON', 'หมายเหตุ', 'สถานะ', 'แท็บรายละเอียด'];
 
 function json_(value) {
   return ContentService.createTextOutput(JSON.stringify(value)).setMimeType(ContentService.MimeType.JSON);
