@@ -61,3 +61,20 @@
 .proposal-info .notes-field textarea{min-height:74px}
 .proposal-info .optional-label{color:#9a9087;font-size:.8rem}
 @media(max-width:650px){.proposal-info{padding:22px 18px}.proposal-info .card-head{display:block;margin-bottom:22px}.proposal-info .card-head p{margin-top:6px}.proposal-info>.grid{grid-template-columns:1fr;gap:22px}.proposal-info .target-section{padding:14px 12px}.proposal-info .target-grid{gap:14px 12px}}
+
+.expense-card{padding:28px 32px}
+.expense-card .card-head{margin-bottom:24px}
+.expense-card .card-head p{font-weight:400;font-size:.84rem;line-height:1.8;margin-top:8px;max-width:760px}
+.expense-card .activity{padding:20px;background:#fff;border-color:#e9e4de}
+.expense-card .activity-head{margin-bottom:16px}
+.expense-card .activity-kicker{color:#5e5248;font-size:.9rem;font-weight:500}
+.expense-card .budget-row{padding:18px 0}
+.expense-card .budget-row-top{grid-template-columns:28px minmax(150px,210px) minmax(150px,1fr) 140px 34px;gap:12px}
+.expense-card .budget-row-top input,.expense-card .budget-row-top select{height:44px;font-weight:400}
+.expense-card .calc-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:14px;margin-top:16px}
+.expense-card .calc-grid label{font-weight:400;color:#766b61;font-size:.78rem;min-width:0}
+.expense-card .calc-grid input,.expense-card .calc-grid select{height:42px;padding:8px 10px;margin-top:6px;font-size:.88rem;font-weight:400;border-color:#e2ddd7}
+.expense-card .formula{margin-top:10px;color:#93887d;font-size:.76rem}
+.expense-card .line-total{font-size:1rem}
+.expense-card .activity-total{padding-top:16px;margin-top:16px;font-size:.9rem}
+@media(max-width:750px){.expense-card{padding:22px 18px}.expense-card .activity{padding:14px}.expense-card .budget-row-top{grid-template-columns:28px 1fr 34px;gap:10px}.expense-card .budget-row-top .category{grid-column:2}.expense-card .budget-row-top .detail{grid-column:2;grid-row:2}.expense-card .budget-row-top .line-total{grid-column:2;grid-row:3;text-align:left}.expense-card .budget-row-top .remove-item{grid-column:3;grid-row:1}.expense-card .calc-grid{grid-template-columns:repeat(2,minmax(0,1fr));margin-left:0}.expense-card .formula{margin-left:0}}

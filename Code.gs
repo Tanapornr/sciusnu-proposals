@@ -103,6 +103,7 @@ function submit_(book,p){
   const total=items.reduce((n,it)=>n+it.total,0),title=detail_(book,p,id,items);
   s.appendRow([id,new Date().toISOString(),p.name,p.type,p.objectives,p.target,p.period,p.proposer,p.department,total,JSON.stringify(items),p.notes||'','รออนุมัติ',title,'','','','','',budgetKey_(items),p.proposerEmail||'']);
   s.getRange(s.getLastRow(),1).setNumberFormat('@').setValue(id);
+  linkProjectName_(book,s,s.getLastRow(),p.name,title);
   let emailSent=false,emailWarning='';
   if(p.proposerEmail){try{sendPdf_(p,id,items,total,false);emailSent=true}catch(error){emailWarning=mailError_(error)}}
   else emailWarning='ไม่พบอีเมลผู้เสนอ';
@@ -244,5 +245,21 @@ function organizeProjectSheets(){
       book.setActiveSheet(tab);book.moveActiveSheet(index+2);
     });
     book.setActiveSheet(summary);SpreadsheetApp.flush();
+  }finally{lock.releaseLock()}
+}
+
+function linkProjectName_(book,summary,row,name,title){
+  const tab=book.getSheetByName(title);
+  if(!tab)return;
+  const link=SpreadsheetApp.newRichTextValue().setText(String(name)).setLinkUrl(book.getUrl()+'#gid='+tab.getSheetId()).build();
+  summary.getRange(row,3).setRichTextValue(link);
+}
+function linkOverviewProjects(){
+  const book=SpreadsheetApp.openById(SHEET_ID),lock=LockService.getScriptLock();
+  lock.waitLock(30000);
+  try{
+    const summary=overview_(book);
+    rows_(summary).forEach((row,index)=>{if(row[0]!=='')linkProjectName_(book,summary,index+2,row[2],row[13])});
+    SpreadsheetApp.flush();
   }finally{lock.releaseLock()}
 }
