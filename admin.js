@@ -63,12 +63,12 @@ function showDetail(project) {
   let dirty = false;
   const history = (label, by, at) => at ? '<p>' + label + ' ' + escapeHtml(by) + ' · ' + escapeHtml(dateTime(at)) + ' น.</p>' : '';
   detail.classList.remove('hidden');
-  detail.innerHTML = '<h2>' + escapeHtml(project.name) + '</h2><p>' + escapeHtml(project.type) + ' · ผู้เสนอ ' + escapeHtml(project.proposer)
-    + ' · <strong>' + (approved ? 'อนุมัติแล้ว' : 'รออนุมัติ') + '</strong></p>'
+  detail.innerHTML = '<div class="project-detail-heading"><div><span class="project-detail-id">โครงการ ' + escapeHtml(project.id) + '</span><h2>' + escapeHtml(project.name) + '</h2></div><span class="project-status '+(approved?'is-approved':'is-pending')+'">' + (approved?'อนุมัติแล้ว':'รออนุมัติ') + '</span></div><p class="project-proposer">ผู้เสนอ ' + escapeHtml(project.proposer)
+    + ' <span class="project-type">โครงการ' + escapeHtml(project.type) + '</span></p>'
     + history('แก้ไขล่าสุดโดย', project.editedBy, project.editedAt) + history('อนุมัติโดย', project.approvedBy, project.approvedAt)
-    + '<div class="grid">' + [['วัตถุประสงค์', project.objectives], ['กลุ่มเป้าหมาย', project.target], ['ระยะเวลาดำเนินงาน', project.period], ['การจัดโครงการ', project.department]].map(([label,value]) =>
-      '<div><b>' + label + '</b><div class="detail-copy">' + escapeHtml(value) + '</div></div>').join('') + '</div>'
-    + '<h2>รายละเอียดค่าใช้จ่าย · รหัส ' + escapeHtml(project.id) + '</h2><form id="expenseForm"><div class="table-wrap"><table><thead><tr><th>ลำดับ</th>'
+    + '<div class="project-info-grid">' + [['วัตถุประสงค์', project.objectives], ['กลุ่มเป้าหมาย', project.target], ['ระยะเวลาดำเนินงาน', project.period], ['การจัดโครงการ', project.department]].map(([label,value]) =>
+      '<div class="project-info-block"><span class="project-info-label">' + label + '</span><div class="detail-copy">' + escapeHtml(value) + '</div></div>').join('') + '</div>'
+    + '<h2 class="expense-section-title">รายละเอียดค่าใช้จ่าย · รหัส ' + escapeHtml(project.id) + '</h2><form id="expenseForm"><div class="table-wrap"><table><thead><tr><th>ลำดับ</th>'
     + (multi ? '<th>กิจกรรม</th>' : '') + '<th>รายการ</th><th>วิธีคำนวณ</th><th class="right">จำนวนเงิน</th>' + (editable ? '<th></th>' : '')
     + '</tr></thead><tbody id="expenses"></tbody></table></div><div id="expenseTotals"></div><p>หมายเหตุ ' + escapeHtml(project.notes || '-')
     + '</p><div class="row-actions">'
