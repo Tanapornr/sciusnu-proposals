@@ -1,8 +1,9 @@
 const crypto = require('node:crypto');
+const proposers = require('../proposers.json');
 
 const SHEET_ID = process.env.SHEET_ID;
 const SUMMARY = 'ภาพรวมโครงการ';
-const HEADERS = ['รหัส', 'วันที่ส่ง', 'ชื่อโครงการ', 'ประเภท', 'วัตถุประสงค์', 'กลุ่มเป้าหมาย', 'ระยะเวลาดำเนินงาน', 'ผู้เสนอโครงการ', 'หน่วยงาน', 'งบประมาณรวม', 'รายละเอียดค่าใช้จ่าย JSON', 'หมายเหตุ', 'สถานะ', 'แท็บรายละเอียด'];
+const HEADERS = ['รหัสโครงการ', 'วันที่ส่ง', 'ชื่อโครงการ', 'ประเภท', 'วัตถุประสงค์', 'กลุ่มเป้าหมาย', 'ระยะเวลาดำเนินงาน', 'ผู้เสนอโครงการ', 'การจัดโครงการ', 'งบประมาณรวม', 'รายละเอียดค่าใช้จ่าย JSON', 'หมายเหตุ', 'สถานะ', 'แท็บรายละเอียด'];
 
 function reply(res, status, data) { res.status(status).setHeader('Content-Type', 'application/json; charset=utf-8').send(JSON.stringify(data)); }
 function same(a, b) { const x = Buffer.from(String(a ?? '')), y = Buffer.from(String(b ?? '')); return x.length === y.length && crypto.timingSafeEqual(x, y); }
@@ -19,6 +20,7 @@ function isAdmin(req) {
 }
 function text(value, max = 3000) { return String(value ?? '').trim().slice(0, max); }
 function nonNegative(value) { const n = Number(value); return Number.isFinite(n) && n >= 0 ? n : NaN; }
+const normalized = value => String(value || '').replace(/\s+/g, ' ').trim().toLocaleLowerCase('th-TH');
 function validate(body) {
   const proposal = {
     name: text(body.name, 200), type: text(body.type, 20), objectives: text(body.objectives),
@@ -26,9 +28,15 @@ function validate(body) {
     department: text(body.department, 200), notes: text(body.notes, 1000)
   };
   if (!proposal.name || !['ใหม่', 'เดิม'].includes(proposal.type) || !proposal.objectives || !proposal.target || !proposal.period || !proposal.proposer) throw Error('กรอกข้อมูลโครงการที่จำเป็นให้ครบ');
+  if (!['โครงการจัดครั้งเดียว', 'โครงการจัดหลายกิจกรรม'].includes(proposal.department)) throw Error('กรุณาเลือกการจัดโครงการ');
+  const person = proposers.find(row => normalized(row.name) === normalized(proposal.proposer));
+  if (!person) throw Error('กรุณาเลือกผู้เสนอโครงการจากรายชื่อ');
+  proposal.proposer = person.name;
+  proposal.proposerEmail = person.email;
   if (!Array.isArray(body.items) || !body.items.length || body.items.length > 200) throw Error('เพิ่มรายการค่าใช้จ่ายอย่างน้อย 1 รายการ');
   proposal.items = body.items.map((raw, index) => {
-    const item = { name: text(raw.name, 300), factors: (raw.factors || []).map(f => ({ quantity: nonNegative(f.quantity), unit: text(f.unit, 40) })) };
+    const item = { name: text(raw.name, 300), activityName: text(raw.activityName, 150), factors: (raw.factors || []).map(f => ({ quantity: nonNegative(f.quantity), unit: text(f.unit, 40) })) };
+    if (proposal.department === 'โครงการจัดหลายกิจกรรม' && !item.activityName) throw Error('กรุณากรอกชื่อกิจกรรม');
     if (!item.name || item.factors.length < 1 || item.factors.length > 4 || item.factors.some(f => !Number.isFinite(f.quantity))) throw Error('ตรวจสอบรายการค่าใช้จ่ายที่ ' + (index + 1));
     item.total = item.factors.reduce((a, factor) => a * factor.quantity, 1);
     if (!Number.isFinite(item.total) || item.total > 1e12) throw Error('ยอดเงินรายการสูงเกินกำหนด');
