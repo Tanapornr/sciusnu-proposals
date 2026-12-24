@@ -115,7 +115,9 @@ $('#form').onsubmit = async e => {
   try {
     const response = await fetch('/api/submissions', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload()) });
     const result = await response.json(); if (!response.ok) throw Error(result.error || 'ส่งข้อมูลไม่สำเร็จ');
-    $('#successMessage').textContent = `รหัสโครงการ ${result.id} · งบประมาณรวม ${money(result.total)}${result.emailSent ? ' · ส่ง PDF ไปยังอีเมลผู้เสนอแล้ว' : (result.emailWarning ? ' · อีเมลยังส่งไม่สำเร็จ: ' + result.emailWarning : '')}`;
+    $('#successMessage').innerHTML = '<span class="success-project">โครงการ ' + safe(result.id) + '</span>'
+      + '<span class="success-budget">งบประมาณ <strong>' + safe(money(result.total)) + '</strong></span>'
+      + (result.emailSent ? '<span class="success-email">ส่ง PDF ไปยังอีเมลผู้เสนอแล้ว</span>' : (result.emailWarning ? '<span class="success-email success-warning">อีเมลยังส่งไม่สำเร็จ<br>' + safe(result.emailWarning) + '</span>' : ''));
     $('#successModal').classList.remove('hidden'); $('#formStatus').textContent = '';
     $('#form').reset(); activities = [newActivity()]; render();
   } catch (err) { $('#formStatus').textContent = 'ส่งไม่สำเร็จ: ' + err.message; }
