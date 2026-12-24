@@ -141,7 +141,7 @@ function review_(book,q){
     if(!email)throw Error('ไม่พบอีเมลผู้เสนอ');
     const p={...project,proposerEmail:email};
     if(budgetChanged)sendPdf_(p,id,items,total,true);
-    else MailApp.sendEmail({to:email,subject:'อนุมัติโครงการ วมว. เลขที่ '+id,body:'โครงการ '+project.name+' ได้รับการอนุมัติเรียบร้อยแล้ว'});
+    else sendProjectMail_(p,id,total,'อนุมัติโครงการเรียบร้อยแล้ว');
   }catch(error){
     s.getRange(i+2,19).setValue('ส่งไม่สำเร็จ');
     return {approved:true,emailSent:false,emailWarning:mailError_(error)};
@@ -164,27 +164,70 @@ function sendPdf_(p,id,items,total,approved){
   const doc=DocumentApp.create('แบบเสนอโครงการ '+id+' '+p.name);
   try{
   const body=doc.getBody();body.clear();
-  try { body.appendImage(UrlFetchApp.fetch('https://sciusnu-proposals.vercel.app/assets/logo-banner-scius.png').getBlob()).setWidth(390); } catch(error) { /* The text heading remains readable if the logo is unavailable. */ }
-  body.appendParagraph('แบบเสนอโครงการ วมว.').setHeading(DocumentApp.ParagraphHeading.HEADING1);
-  body.appendParagraph('SCIUS NU · ศูนย์มหาวิทยาลัยนเรศวร');
-  const meta=[['รหัสโครงการ',id],['ชื่อโครงการ',p.name],['ประเภท','โครงการ'+p.type],['การจัดโครงการ',p.department],['ผู้เสนอโครงการ',p.proposer],['ระยะเวลาดำเนินงาน',p.period],['กลุ่มเป้าหมาย',p.target],['วัตถุประสงค์',p.objectives]];
-  body.appendTable(meta).setBorderWidth(0);
-  body.appendParagraph('รายละเอียดค่าใช้จ่าย').setHeading(DocumentApp.ParagraphHeading.HEADING2);
-  const groups=[];items.forEach(it=>{let g=groups.find(x=>x.name===it.activityName);if(!g){g={name:it.activityName,items:[]};groups.push(g)}g.items.push(it)});
-  groups.forEach((g,gi)=>{
-    if(g.name)body.appendParagraph('กิจกรรมที่ '+(gi+1)+': '+g.name).setHeading(DocumentApp.ParagraphHeading.HEADING3);
+  body.setPageWidth(595.28).setPageHeight(841.89).setMarginTop(26).setMarginBottom(26).setMarginLeft(28).setMarginRight(28);
+  body.setAttributes({[DocumentApp.Attribute.FONT_FAMILY]:'Sarabun',[DocumentApp.Attribute.FONT_SIZE]:10});
+  const heading=body.appendTable([['','แบบเสนอโครงการ วมว.\nSCIUS NU · ศูนย์มหาวิทยาลัยนเรศวร']]).setBorderWidth(0);
+  heading.setColumnWidth(0,160).setColumnWidth(1,375);
+  heading.getCell(0,0).setBackgroundColor('#302b28');
+  try{heading.getCell(0,0).getChild(0).asParagraph().appendInlineImage(UrlFetchApp.fetch('https://sciusnu-proposals.vercel.app/assets/logo-banner-scius.png').getBlob()).setWidth(140).setHeight(31)}catch(error){heading.getCell(0,0).setText('SCIUS NU')}
+  heading.getCell(0,1).getChild(0).asParagraph().setBold(true).setFontSize(15);
+  orangeRule_(body);
+  const meta=body.appendTable([
+    ['ชื่อโครงการ '+p.name,'ประเภท โครงการ'+p.type],
+    ['การจัดโครงการ '+p.department,'ผู้เสนอ '+p.proposer],
+    ['ระยะเวลา '+p.period,'กลุ่มเป้าหมาย '+p.target]
+  ]).setBorderWidth(0);
+  meta.setColumnWidth(0,270).setColumnWidth(1,265);
+  body.appendParagraph('วัตถุประสงค์ '+p.objectives).setSpacingBefore(8).setSpacingAfter(10);
+  body.appendParagraph('รายละเอียดค่าใช้จ่าย').setBold(true).setFontSize(11);
+  const groups=[];
+  items.forEach(it=>{let group=groups.find(g=>g.name===it.activityName);if(!group){group={name:it.activityName,items:[]};groups.push(group)}group.items.push(it)});
+  groups.forEach((group,index)=>{
+    if(group.name)body.appendParagraph('กิจกรรมที่ '+(index+1)+' '+group.name).setBold(true);
     const rows=[['ลำดับ','รายการ','วิธีคำนวณ','จำนวนเงิน (บาท)']];
-    g.items.forEach((it,j)=>rows.push([String(j+1),it.name,calc_(it),it.total.toLocaleString('th-TH',{minimumFractionDigits:2})]));
-    if(g.name)rows.push(['','รวมกิจกรรมนี้','',g.items.reduce((n,it)=>n+it.total,0).toLocaleString('th-TH',{minimumFractionDigits:2})]);
-    body.appendTable(rows);
+    group.items.forEach((item,i)=>rows.push([String(i+1),item.name,calc_(item),moneyPdf_(item.total)]));
+    rows.push(['','รวม'+(group.name?'กิจกรรมนี้':'ค่าใช้จ่าย'),'',moneyPdf_(group.items.reduce((sum,it)=>sum+it.total,0))]);
+    const table=body.appendTable(rows).setBorderColor('#dddddd').setBorderWidth(0.5);
+    [30,215,180,110].forEach((width,i)=>table.setColumnWidth(i,width));
+    for(let r=0;r<table.getNumRows();r++){
+      for(let c=0;c<4;c++){
+        const cell=table.getCell(r,c);
+        cell.setPaddingTop(3).setPaddingBottom(3).setPaddingLeft(3).setPaddingRight(3);
+        for(let n=0;n<cell.getNumChildren();n++){
+          const paragraph=cell.getChild(n).asParagraph().setFontSize(9).setSpacingAfter(0).setSpacingBefore(0);
+          if(c===3)paragraph.setAlignment(DocumentApp.HorizontalAlignment.RIGHT);
+          if(r===0||r===table.getNumRows()-1)paragraph.setBold(true);
+        }
+      }
+    }
   });
-  body.appendParagraph('รวมเป็นเงินทั้งสิ้น '+total.toLocaleString('th-TH',{minimumFractionDigits:2})+' บาท').setHeading(DocumentApp.ParagraphHeading.HEADING2);
-  body.appendParagraph('หมายเหตุ: '+(p.notes||'-'));doc.saveAndClose();
+  orangeRule_(body);
+  const grand=body.appendTable([['รวมเป็นเงินทั้งสิ้น',moneyPdf_(total)+' บาท']]).setBorderWidth(0);
+  grand.setColumnWidth(0,335).setColumnWidth(1,200);
+  grand.getCell(0,0).getChild(0).asParagraph().setBold(true).setFontSize(12);
+  grand.getCell(0,1).getChild(0).asParagraph().setBold(true).setFontSize(12).setAlignment(DocumentApp.HorizontalAlignment.RIGHT);
+  body.appendParagraph('หมายเหตุ '+(p.notes||'-')).setFontSize(9);
+  doc.saveAndClose();
   const pdf=doc.getAs('application/pdf').setName('แบบเสนอโครงการ-'+id+'.pdf');
   const subject=approved?'อนุมัติและปรับงบประมาณโครงการ วมว. เลขที่ '+id:'สำเนาแบบเสนอโครงการ วมว. เลขที่ '+id;
   const message=approved?'โครงการ '+p.name+' ได้รับการอนุมัติและปรับงบประมาณเรียบร้อยแล้ว แนบเอกสาร PDF ฉบับปรับปรุงมาด้วย':'แนบสำเนาแบบเสนอโครงการ '+p.name;
-  MailApp.sendEmail({to:p.proposerEmail,subject,body:message+'\nงบประมาณรวม '+total.toLocaleString('th-TH')+' บาท',attachments:[pdf]});
+  sendProjectMail_(p,id,total,message,pdf,subject);
   }finally{
     try{DriveApp.getFileById(doc.getId()).setTrashed(true)}catch(error){console.error(error.message)}
   }
+}
+
+function moneyPdf_(value){return Number(value).toLocaleString('th-TH',{minimumFractionDigits:2,maximumFractionDigits:2})}
+function orangeRule_(body){
+  const table=body.appendTable([['']]).setBorderWidth(0);
+  table.getCell(0,0).setBackgroundColor('#e9631a').setPaddingTop(0).setPaddingBottom(0);
+  table.getCell(0,0).getChild(0).asParagraph().setFontSize(1).setSpacingBefore(0).setSpacingAfter(0);
+}
+function htmlEscape_(value){return String(value==null?'':value).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+function sendProjectMail_(p,id,total,message,pdf,subject){
+  const esc=htmlEscape_;
+  const html='<div style="background:#f7f5f2;padding:28px 12px;font-family:Tahoma,Arial,sans-serif;color:#302b28"><table role="presentation" style="max-width:600px;width:100%;margin:auto;background:#fff;border:1px solid #eadfd5;border-radius:16px;border-collapse:separate;overflow:hidden" cellpadding="0" cellspacing="0"><tr><td style="background:#302b28;color:white;padding:24px 28px"><div style="color:#ffb47f;font-size:13px">SCIUS NU · ศูนย์มหาวิทยาลัยนเรศวร</div><h1 style="margin:10px 0 0;font-size:22px">แบบเสนอโครงการ วมว.</h1></td></tr><tr><td style="padding:28px"><p style="color:#a64815;margin:0 0 8px;font-size:13px">โครงการเลขที่ '+esc(id)+'</p><h2 style="margin:0 0 22px;font-size:22px;line-height:1.5">'+esc(p.name)+'</h2><p style="margin:0;color:#75695e;font-size:13px">ผู้เสนอโครงการ</p><p style="margin:6px 0 22px;font-size:17px">'+esc(p.proposer)+'</p><div style="padding:20px;background:#fff0e5;border-left:4px solid #e9631a"><div style="font-size:13px;color:#8d4c23">งบประมาณรวม</div><div style="font-size:28px;font-weight:bold;margin-top:8px">'+moneyPdf_(total)+' บาท</div></div><p style="line-height:1.8;margin:22px 0 0">'+esc(message)+'</p>'+(pdf?'<p style="font-size:13px;color:#75695e">แนบเอกสารรายละเอียดโครงการ PDF มาพร้อมอีเมลนี้</p>':'')+'</td></tr><tr><td style="padding:16px 28px;border-top:1px solid #eee5dc;color:#8d8176;font-size:12px">ระบบเสนอโครงการ วมว. · SCIUS NU</td></tr></table></div>';
+  const options={to:p.proposerEmail,subject:subject||'ผลการพิจารณาโครงการ วมว. เลขที่ '+id,body:message+'\nชื่อโครงการ '+p.name+'\nผู้เสนอ '+p.proposer+'\nงบประมาณ '+moneyPdf_(total)+' บาท',htmlBody:html};
+  if(pdf)options.attachments=[pdf];
+  MailApp.sendEmail(options);
 }
