@@ -23,7 +23,7 @@ function showProjects(projects) {
   projects.slice().reverse().forEach((project) => {
     const row = document.createElement('tr');
     row.className = 'clickable';
-    row.innerHTML = `<td><b>${escapeHtml(project.id)}</b></td><td>${escapeHtml(new Date(project.submittedAt).toLocaleDateString('th-TH'))}</td><td><b>${escapeHtml(project.name)}</b></td><td>${escapeHtml(project.type)}</td><td>${escapeHtml(project.proposer)}</td><td class="right"><b>${money(project.total)}</b></td><td><span class="pill">${escapeHtml(project.status === 'อนุมัติแล้ว' ? project.status : 'รออนุมัติ')}</span></td>`;
+    row.innerHTML = `<td><b>${escapeHtml(project.id)}</b></td><td>${escapeHtml(new Date(project.submittedAt).toLocaleDateString('th-TH'))}</td><td><b>${escapeHtml(project.name)}</b></td><td>${escapeHtml(project.type)}</td><td>${escapeHtml(project.proposer)}</td><td class="right"><b>${money(project.total)}</b></td><td><span class="pill ${project.status === 'อนุมัติแล้ว' ? 'approval-green' : 'approval-pending'}">${escapeHtml(project.status === 'อนุมัติแล้ว' ? project.status : 'รออนุมัติ')}</span>${project.status === 'อนุมัติแล้ว' && project.approvedAt ? '<small class="approval-date">อนุมัติเมื่อ ' + escapeHtml(dateTime(project.approvedAt)) + ' น.</small>' : ''}</td>`;
     row.tabIndex = 0;
     row.onclick = () => showDetail(project);
     row.onkeydown = event => { if (event.key === 'Enter') showDetail(project); };
