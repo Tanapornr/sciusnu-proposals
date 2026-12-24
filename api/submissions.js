@@ -33,17 +33,25 @@ function validate(body) {
   if (!person) throw Error('กรุณาเลือกผู้เสนอโครงการจากรายชื่อ');
   proposal.proposer = person.name;
   proposal.proposerEmail = person.email;
-  if (!Array.isArray(body.items) || !body.items.length || body.items.length > 200) throw Error('เพิ่มรายการค่าใช้จ่ายอย่างน้อย 1 รายการ');
-  proposal.items = body.items.map((raw, index) => {
-    const item = { name: text(raw.name, 300), activityName: text(raw.activityName, 150), factors: (raw.factors || []).map(f => ({ quantity: nonNegative(f.quantity), unit: text(f.unit, 40) })) };
-    if (proposal.department === 'โครงการจัดหลายกิจกรรม' && !item.activityName) throw Error('กรุณากรอกชื่อกิจกรรม');
-    if (!item.name || item.factors.length < 1 || item.factors.length > 4 || item.factors.some(f => !Number.isFinite(f.quantity))) throw Error('ตรวจสอบรายการค่าใช้จ่ายที่ ' + (index + 1));
-    item.total = item.factors.reduce((a, factor) => a * factor.quantity, 1);
-    if (!Number.isFinite(item.total) || item.total > 1e12) throw Error('ยอดเงินรายการสูงเกินกำหนด');
-    return item;
-  });
-  proposal.total = proposal.items.reduce((a, item) => a + item.total, 0);
+  proposal.items = validateItems(body.items, proposal.department === 'โครงการจัดหลายกิจกรรม');
+  proposal.total = proposal.items.reduce((sum, item) => sum + item.total, 0);
   return proposal;
+}
+function validateItems(items, requireActivity) {
+  if (!Array.isArray(items) || !items.length || items.length > 200) throw Error('เพิ่มรายการค่าใช้จ่ายอย่างน้อย 1 รายการ และไม่เกิน 200 รายการ');
+  return items.map((raw, index) => {
+    const name = text(raw?.name, 300), activityName = text(raw?.activityName, 150);
+    const factors = Array.isArray(raw?.factors) ? raw.factors.map(f => ({
+      quantity: f?.quantity === '' || f?.quantity == null ? NaN : nonNegative(f.quantity),
+      unit: text(f?.unit, 40)
+    })) : [];
+    if (!name || (requireActivity && !activityName) || factors.length < 1 || factors.length > 4 || factors.some(f => !Number.isFinite(f.quantity))) {
+      throw Error('ตรวจสอบรายการค่าใช้จ่ายที่ ' + (index + 1));
+    }
+    const total = factors.reduce((product, factor) => product * factor.quantity, 1);
+    if (!Number.isFinite(total) || total > 1e12) throw Error('ยอดเงินรายการสูงเกินกำหนด');
+    return { name, activityName, factors, total };
+  });
 }
 function a1(sheet, range) { return "'" + sheet.replace(/'/g, "''") + "'!" + range; }
 function tabName(name, id) { return name.replace(/[\[\]:*?/\\]/g, ' ').trim().slice(0, 65) + '-' + id.slice(0, 8); }
@@ -54,7 +62,7 @@ async function bridge(action, data = {}) {
   if (!url || !token) throw Error('ยังไม่ได้ตั้งค่าการเชื่อมต่อ Google Apps Script');
   const response = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ token, action, ...data }) });
   const result = await response.json();
-  if (!response.ok || !result.ok) throw Error(result.error || 'Google Apps Script error');
+  if (!response.ok || !result.ok) throw Object.assign(Error(result.error || 'Google Apps Script error'), { status: result.status });
   return result;
 }
 
@@ -128,22 +136,16 @@ module.exports = async (req, res) => {
     }
     if (req.method === 'PATCH') {
       if (!isAdmin(req)) return reply(res, 401, { error: 'กรุณาเข้าสู่ระบบผู้ดูแล' });
-      const id = text(req.body?.id, 80), index = Number(req.body?.itemIndex), amount = nonNegative(req.body?.amount);
-      if (!id || !Number.isInteger(index) || index < 0 || !Number.isFinite(amount) || amount > 1e12) return reply(res, 400, { error: 'ข้อมูลแก้ไขไม่ถูกต้อง' });
-      if (process.env.APPS_SCRIPT_URL) return reply(res, 200, await bridge('update', { id, itemIndex: index, amount }));
-      const data = await values(SUMMARY, 'A:N');
-      const rowIndex = (data.values || []).findIndex((row, i) => i > 0 && row[0] === id);
-      if (rowIndex < 1) return reply(res, 404, { error: 'ไม่พบโครงการ' });
-      const row = data.values[rowIndex], items = JSON.parse(row[10] || '[]'), title = row[13];
-      if (!title || !items[index]) return reply(res, 400, { error: 'ไม่พบรายการค่าใช้จ่าย' });
-      items[index].factors = [{ quantity: amount, unit: 'บาท (ปรับยอดในเว็บ)' }];
-      items[index].total = amount;
-      const total = items.reduce((sum, item) => sum + Number(item.total || 0), 0);
-      await updateValues([
-        { range: a1(SUMMARY, `J${rowIndex + 1}:K${rowIndex + 1}`), values: [[total, JSON.stringify(items)]] },
-        { range: a1(title, `C${index + 5}:D${index + 5}`), values: [['ปรับยอดในเว็บ', amount]] }
-      ]);
-      return reply(res, 200, { ok: true, total });
+      const body = req.body || {};
+      const id = text(body.id, 80), version = text(body.version, 100);
+      if (!id || !version) return reply(res, 400, { error: 'กรุณาเปิดรายละเอียดโครงการล่าสุด' });
+      const approve = body.approve === true;
+      const items = body.items == null && approve ? null : validateItems(body.items, false);
+      const result = await bridge('review', {
+        id, version, items, approve, actor: text(process.env.ADMIN_DISPLAY_NAME, 100) || 'แอดมิน',
+        contacts: proposers.map(({ name, email }) => ({ name, email }))
+      });
+      return reply(res, 200, result);
     }
     if (req.method === 'POST') {
       if (req.body?.website) return reply(res, 200, { ok: true });
@@ -155,13 +157,13 @@ module.exports = async (req, res) => {
       await createProjectTab(title, proposal, id);
       const existing = await values(SUMMARY, 'A1:N1');
       if (!existing.values?.length) await append(SUMMARY, 'A:N', [HEADERS]);
-      await append(SUMMARY, 'A:N', [[id, new Date().toISOString(), proposal.name, proposal.type, proposal.objectives, proposal.target, proposal.period, proposal.proposer, proposal.department, proposal.total, JSON.stringify(proposal.items), proposal.notes, 'ส่งแล้ว', title]]);
+      await append(SUMMARY, 'A:N', [[id, new Date().toISOString(), proposal.name, proposal.type, proposal.objectives, proposal.target, proposal.period, proposal.proposer, proposal.department, proposal.total, JSON.stringify(proposal.items), proposal.notes, 'รออนุมัติ', title]]);
       return reply(res, 201, { ok: true, id, total: proposal.total });
     }
     return reply(res, 405, { error: 'Method not allowed' });
   } catch (error) {
     console.error(error);
     const badInput = /^(กรอก|ตรวจสอบ|เพิ่ม|ยอดเงิน)/.test(error.message || '');
-    return reply(res, badInput ? 400 : 500, { error: error.message || 'เกิดข้อผิดพลาด' });
+    return reply(res, error.status === 409 ? 409 : badInput ? 400 : 500, { error: error.message || 'เกิดข้อผิดพลาด' });
   }
 };

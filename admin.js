@@ -2,8 +2,6 @@ const $ = (selector) => document.querySelector(selector);
 const money = (number) => new Intl.NumberFormat('th-TH', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(number || 0) + ' บาท';
 const escapeHtml = (value) => String(value ?? '').replace(/[&<>"']/g, (character) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[character]);
 
-
-let demoMode = false;
 async function api(url, method = 'GET', body) {
   const response = await fetch(url, { method, headers: { 'Content-Type': 'application/json' }, body: body ? JSON.stringify(body) : undefined });
   const data = await response.json();
@@ -11,13 +9,7 @@ async function api(url, method = 'GET', body) {
   return data;
 }
 
-const demoProjects = [
-  { id: 'ตัวอย่าง-1', submittedAt: '2026-12-24T00:00:00Z', name: 'โครงการทัศนศึกษา', type: 'เดิม', objectives: 'เปิดประสบการณ์การเรียนรู้นอกห้องเรียน', target: 'นักเรียน 60 คน', period: 'ตัวอย่าง', proposer: 'ข้อมูลตัวอย่าง', department: 'SCIUS NU', total: 32100, items: [{ name: 'ค่าเบี้ยเลี้ยงนักเรียน', factors: [{ quantity: 80, unit: 'บาท' }, { quantity: 60, unit: 'คน' }, { quantity: 6, unit: 'มื้อ' }], total: 28800 }, { name: 'ค่าวัสดุ อุปกรณ์การแสดง', factors: [{ quantity: 3300, unit: 'บาท' }], total: 3300 }], notes: 'ข้อมูลตัวอย่าง', status: 'ตัวอย่าง' },
-  { id: 'ตัวอย่าง-2', submittedAt: '2026-12-24T00:00:00Z', name: 'โครงการค่ายวิทยาศาสตร์', type: 'ใหม่', objectives: 'พัฒนาทักษะวิทยาศาสตร์', target: 'นักเรียน', period: 'ตัวอย่าง', proposer: 'ข้อมูลตัวอย่าง', department: 'SCIUS NU', total: 50000, items: [{ name: 'ค่าใช้จ่ายกิจกรรม', factors: [{ quantity: 50000, unit: 'บาท' }], total: 50000 }], notes: '', status: 'ตัวอย่าง' }
-];
-
-function showProjects(projects, demo) {
-  demoMode = demo;
+function showProjects(projects) {
   $('#loginBox').classList.add('hidden');
   $('#dashboard').classList.remove('hidden');
   $('#metricCount').textContent = String(projects.length);
@@ -29,51 +21,143 @@ function showProjects(projects, demo) {
   projects.slice().reverse().forEach((project) => {
     const row = document.createElement('tr');
     row.className = 'clickable';
-    row.innerHTML = `<td><b>${escapeHtml(project.id)}</b></td><td>${escapeHtml(new Date(project.submittedAt).toLocaleDateString('th-TH'))}</td><td><b>${escapeHtml(project.name)}</b></td><td>${escapeHtml(project.type)}</td><td>${escapeHtml(project.proposer)}</td><td class="right"><b>${money(project.total)}</b></td><td><span class="pill">${escapeHtml(project.status)}</span></td>`;
+    row.innerHTML = `<td><b>${escapeHtml(project.id)}</b></td><td>${escapeHtml(new Date(project.submittedAt).toLocaleDateString('th-TH'))}</td><td><b>${escapeHtml(project.name)}</b></td><td>${escapeHtml(project.type)}</td><td>${escapeHtml(project.proposer)}</td><td class="right"><b>${money(project.total)}</b></td><td><span class="pill">${escapeHtml(project.status === 'อนุมัติแล้ว' ? project.status : 'รออนุมัติ')}</span></td>`;
+    row.tabIndex = 0;
     row.onclick = () => showDetail(project);
+    row.onkeydown = event => { if (event.key === 'Enter') showDetail(project); };
     host.append(row);
   });
   $('#detail').classList.add('hidden');
 }
 async function loadProjects() {
-  try { showProjects((await api('/api/submissions')).rows, false); }
+  try { showProjects((await api('/api/submissions')).rows); }
   catch (error) {
     $('#loginBox').classList.remove('hidden');
     $('#dashboard').classList.add('hidden');
     if (error.message !== 'กรุณาเข้าสู่ระบบผู้ดูแล') $('#loginStatus').textContent = error.message;
   }
 }
+const dateTime = value => new Intl.DateTimeFormat('th-TH', {
+  dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Bangkok'
+}).format(new Date(value));
+
 function showDetail(project) {
   const detail = $('#detail');
+  const approved = project.status === 'อนุมัติแล้ว';
+  const editable = !approved && Boolean(project.version);
+  const multi = project.department === 'โครงการจัดหลายกิจกรรม' || project.items.some(item => item.activityName);
+  const draft = structuredClone(project.items);
+  let dirty = false;
+  const history = (label, by, at) => at ? '<p>' + label + ' ' + escapeHtml(by) + ' · ' + escapeHtml(dateTime(at)) + ' น.</p>' : '';
   detail.classList.remove('hidden');
-  const groupNames = [...new Set(project.items.map(item => item.activityName || '').filter(Boolean))];
-  const expenseRows = project.items.map((item, index) => {
-    const first = item.activityName && project.items.findIndex(row => row.activityName === item.activityName) === index;
-    const groupHeader = first ? `<tr class="group-row"><td colspan="${demoMode ? 4 : 5}">กิจกรรม: ${escapeHtml(item.activityName)}</td></tr>` : '';
-    const last = item.activityName && project.items.findLastIndex(row => row.activityName === item.activityName) === index;
-    const subtotal = last ? `<tr class="subtotal"><td colspan="3">รวมกิจกรรมนี้</td><td class="right">${money(project.items.filter(row => row.activityName === item.activityName).reduce((sum, row) => sum + Number(row.total), 0))}</td>${demoMode ? '' : '<td></td>'}</tr>` : '';
-    return groupHeader + `<tr><td>${index + 1}</td><td>${escapeHtml(item.name)}</td><td>${item.factors.map(factor => escapeHtml(factor.quantity) + ' ' + escapeHtml(factor.unit)).join(' × ')}</td><td class="right">${money(item.total)}</td>${demoMode ? '' : `<td><div class="row-actions"><input class="edit-amount" data-index="${index}" type="number" min="0" step="0.01" value="${Number(item.total)}" style="width:130px;margin:0"><button class="save-amount" data-index="${index}" type="button">บันทึก</button></div></td>`}</tr>` + subtotal;
-  }).join('');
-  detail.innerHTML = `<div class="card-head"><div><h2>${escapeHtml(project.name)}</h2><p>${escapeHtml(project.type)} · ผู้เสนอ ${escapeHtml(project.proposer)} · ${escapeHtml(project.status)}</p></div></div>
-    <div class="grid"><div><b>วัตถุประสงค์</b><div class="detail-copy">${escapeHtml(project.objectives)}</div></div><div><b>กลุ่มเป้าหมาย</b><div class="detail-copy">${escapeHtml(project.target)}</div></div><div><b>ระยะเวลาดำเนินงาน</b><div>${escapeHtml(project.period)}</div></div><div><b>การจัดโครงการ</b><div>${escapeHtml(project.department)}</div></div></div>
-    <h2 style="margin-top:22px">รายละเอียดค่าใช้จ่าย · รหัส ${escapeHtml(project.id)}</h2><div class="table-wrap"><table><thead><tr><th>ลำดับ</th><th>รายการ</th><th>วิธีคำนวณ</th><th class="right">จำนวนเงิน</th>${demoMode ? '' : '<th>แก้ยอด (บาท)</th>'}</tr></thead><tbody>${expenseRows}</tbody><tfoot><tr><th colspan="3">รวมทั้งโครงการ</th><th class="right">${money(project.total)}</th>${demoMode ? '' : '<th></th>'}</tr></tfoot></table></div><p id="detailStatus" class="status" role="status"></p><p>หมายเหตุ: ${escapeHtml(project.notes || '-')}</p>`;
-  detail.querySelectorAll('.save-amount').forEach(button => button.onclick = async () => {
-    const index = Number(button.dataset.index);
-    const amount = Number(detail.querySelector(`.edit-amount[data-index="${index}"]`).value);
-    if (!Number.isFinite(amount) || amount < 0) return $('#detailStatus').textContent = 'กรุณากรอกยอดเงินที่ถูกต้อง';
-    button.disabled = true;
-    $('#detailStatus').textContent = 'กำลังบันทึก...';
-    try {
-      await api('/api/submissions', 'PATCH', { id: project.id, itemIndex: index, amount });
-      const updated = (await api('/api/submissions')).rows;
-      showProjects(updated, false);
-      showDetail(updated.find(row => row.id === project.id));
-      $('#detailStatus').textContent = 'บันทึกยอดบนเว็บและ Google Sheet แล้ว';
-    } catch (error) {
-      $('#detailStatus').textContent = 'บันทึกไม่สำเร็จ: ' + error.message;
-      button.disabled = false;
+  detail.innerHTML = '<h2>' + escapeHtml(project.name) + '</h2><p>' + escapeHtml(project.type) + ' · ผู้เสนอ ' + escapeHtml(project.proposer)
+    + ' · <strong>' + (approved ? 'อนุมัติแล้ว' : 'รออนุมัติ') + '</strong></p>'
+    + history('แก้ไขล่าสุดโดย', project.editedBy, project.editedAt) + history('อนุมัติโดย', project.approvedBy, project.approvedAt)
+    + '<div class="grid">' + [['วัตถุประสงค์', project.objectives], ['กลุ่มเป้าหมาย', project.target], ['ระยะเวลาดำเนินงาน', project.period], ['การจัดโครงการ', project.department]].map(([label,value]) =>
+      '<div><b>' + label + '</b><div class="detail-copy">' + escapeHtml(value) + '</div></div>').join('') + '</div>'
+    + '<h2>รายละเอียดค่าใช้จ่าย · รหัส ' + escapeHtml(project.id) + '</h2><form id="expenseForm"><div class="table-wrap"><table><thead><tr><th>ลำดับ</th>'
+    + (multi ? '<th>กิจกรรม</th>' : '') + '<th>รายการ</th><th>วิธีคำนวณ</th><th class="right">จำนวนเงิน</th>' + (editable ? '<th></th>' : '')
+    + '</tr></thead><tbody id="expenses"></tbody></table></div><div id="expenseTotals"></div><p>หมายเหตุ ' + escapeHtml(project.notes || '-')
+    + '</p><div class="row-actions">'
+    + (editable ? '<button type="button" class="secondary" id="addExpense">เพิ่มรายการ</button><button type="submit" class="secondary" id="saveBudget">บันทึกงบ</button><button type="submit" id="approveBudget">บันทึกและอนุมัติ</button>' : '')
+    + (approved && project.emailStatus && project.emailStatus !== 'ส่งแล้ว' ? '<button type="submit" id="retryNotice">ส่งอีเมลแจ้งผลอีกครั้ง</button>' : '')
+    + '</div><p id="detailStatus" class="status" role="status"></p></form>';
+  const form = $('#expenseForm');
+  const disabled = !editable && !approved;
+  if (disabled) $('#detailStatus').textContent = 'ระบบอนุมัติยังเชื่อมต่อไม่ได้';
+
+  const subtotal = item => item.factors.reduce((value, factor) => value * Number(factor.quantity), 1);
+  const input = (label, field, value, extra = '') => '<input aria-label="' + label + '" data-field="' + field + '" value="' + escapeHtml(value) + '" ' + extra + '>';
+  function renderTotals() {
+    const groups = new Map();
+    draft.forEach((item, index) => {
+      const total = subtotal(item);
+      form.querySelector('[data-total="' + index + '"]').textContent = money(total);
+      if (item.activityName) groups.set(item.activityName, (groups.get(item.activityName) || 0) + total);
+    });
+    $('#expenseTotals').innerHTML = [...groups].map(([name, total]) => '<p>' + escapeHtml(name) + ' · ' + money(total) + '</p>').join('')
+      + '<p><strong>รวมทั้งโครงการ ' + money(draft.reduce((sum, item) => sum + subtotal(item), 0)) + '</strong></p>';
+  }
+  function renderItems() {
+    $('#expenses').innerHTML = draft.map((item, index) => {
+      const names = [['activityName', 'ชื่อกิจกรรม', 150], ['name', 'ชื่อรายการค่าใช้จ่าย', 300]];
+      const nameCells = names.filter(([field]) => field !== 'activityName' || multi).map(([field, label, max]) =>
+        '<td>' + (editable ? input(label, field, item[field], 'required maxlength="' + max + '"') : escapeHtml(item[field])) + '</td>').join('');
+      const factors = editable ? item.factors.map((factor, position) =>
+        '<div class="expense-factor" data-factor="' + position + '">' +
+        input('จำนวน', 'quantity', factor.quantity, 'type="number" required min="0" step="any"') +
+        input('หน่วย', 'unit', factor.unit, 'maxlength="40" placeholder="หน่วย"') +
+        (item.factors.length > 1 ? '<button type="button" class="secondary" data-action="removeFactor" aria-label="ลบตัวคูณ">×</button>' : '') + '</div>').join('')
+        + (item.factors.length < 4 ? '<button type="button" class="secondary" data-action="addFactor">เพิ่มตัวคูณ</button>' : '')
+        : item.factors.map(factor => escapeHtml(factor.quantity + ' ' + factor.unit)).join(' × ');
+      return '<tr data-row="' + index + '"><td>' + (index + 1) + '</td>' + nameCells + '<td>' + factors
+        + '</td><td class="right" data-total="' + index + '"></td>'
+        + (editable ? '<td><button type="button" class="secondary" data-action="removeItem">ลบรายการ</button></td>' : '') + '</tr>';
+    }).join('');
+    renderTotals();
+  }
+  form.oninput = event => {
+    const field = event.target.dataset.field;
+    if (!field) return;
+    const item = draft[Number(event.target.closest('[data-row]').dataset.row)];
+    const factor = event.target.closest('[data-factor]');
+    const target = factor ? item.factors[Number(factor.dataset.factor)] : item;
+    target[field] = event.target.value;
+    dirty = true;
+    renderTotals();
+  };
+  form.onclick = event => {
+    const button = event.target.closest('button');
+    if (!editable || !button || button.type !== 'button') return;
+    if (button.id === 'addExpense') {
+      if (draft.length >= 200) return;
+      draft.push({ name: '', activityName: '', factors: [{ quantity: '', unit: 'บาท' }] });
+    } else {
+      const index = Number(button.closest('[data-row]').dataset.row);
+      if (button.dataset.action === 'removeItem') draft.splice(index, 1);
+      if (button.dataset.action === 'addFactor') draft[index].factors.push({ quantity: '', unit: '' });
+      if (button.dataset.action === 'removeFactor') draft[index].factors.splice(Number(button.closest('[data-factor]').dataset.factor), 1);
     }
-  });
+    dirty = true;
+    renderItems();
+  };
+  form.onsubmit = async event => {
+    event.preventDefault();
+    if (disabled || (!editable && event.submitter?.id !== 'retryNotice')) return;
+    const approve = event.submitter?.id === 'approveBudget' || approved;
+    if (!draft.length && (!approve || dirty)) {
+      $('#detailStatus').textContent = 'กรุณาเพิ่มรายการค่าใช้จ่ายอย่างน้อย 1 รายการ';
+      return;
+    }
+    const controls = [...form.elements];
+    controls.forEach(control => control.disabled = true);
+    const status = form.querySelector('#detailStatus');
+    status.textContent = approve ? 'กำลังดำเนินการอนุมัติและแจ้งผล…' : 'กำลังบันทึก…';
+    try {
+      const result = await api('/api/submissions', 'PATCH', {
+        id: project.id, version: project.version, approve,
+        items: !approved && (dirty || !approve) ? draft : null
+      });
+      const dialog = $('#reviewDialog');
+      $('#reviewTitle').textContent = result.approved ? 'บันทึกและอนุมัติเรียบร้อยแล้ว' : 'บันทึกงบเรียบร้อยแล้ว';
+      $('#reviewMessage').textContent = result.approved
+        ? (result.emailSent ? 'ส่งอีเมลแจ้งผู้เสนอโครงการแล้ว' : 'ส่งอีเมลแจ้งผลไม่สำเร็จ · ' + result.emailWarning)
+        : 'โครงการยังอยู่ในสถานะรออนุมัติ';
+      dialog.showModal();
+      try {
+        const updated = (await api('/api/submissions')).rows;
+        showProjects(updated);
+        const current = updated.find(row => row.id === project.id);
+        if (current) showDetail(current);
+      } catch (error) {
+        status.textContent = 'โหลดข้อมูลล่าสุดไม่สำเร็จ กรุณารีเฟรชหน้า · ' + error.message;
+      }
+    } catch (error) {
+      status.textContent = error.message;
+      controls.forEach(control => control.disabled = false);
+    }
+  };
+  renderItems();
   detail.scrollIntoView({ behavior: 'smooth' });
 }
 $('#login').onclick = async () => {
@@ -81,7 +165,7 @@ $('#login').onclick = async () => {
   catch (error) { $('#loginStatus').textContent = error.message; }
 };
 $('#logout').onclick = async () => {
-  if (!demoMode) try { await api('/api/submissions?action=logout', 'POST'); } catch {}
+  try { await api('/api/submissions?action=logout', 'POST'); } catch {}
   $('#dashboard').classList.add('hidden');
   $('#loginBox').classList.remove('hidden');
 };
