@@ -40,6 +40,16 @@ function validate(body) {
 function a1(sheet, range) { return "'" + sheet.replace(/'/g, "''") + "'!" + range; }
 function tabName(name, id) { return name.replace(/[\[\]:*?/\\]/g, ' ').trim().slice(0, 65) + '-' + id.slice(0, 8); }
 
+async function bridge(action, data = {}) {
+  const url = process.env.APPS_SCRIPT_URL;
+  const token = process.env.APPS_SCRIPT_TOKEN;
+  if (!url || !token) throw Error('ยังไม่ได้ตั้งค่าการเชื่อมต่อ Google Apps Script');
+  const response = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ token, action, ...data }) });
+  const result = await response.json();
+  if (!response.ok || !result.ok) throw Error(result.error || 'Google Apps Script error');
+  return result;
+}
+
 async function googleToken() {
   const email = process.env.GOOGLE_SERVICE_ACCOUNT_EMAIL;
   const key = process.env.GOOGLE_PRIVATE_KEY?.replace(/\\n/g, '\n');
@@ -101,6 +111,7 @@ module.exports = async (req, res) => {
     }
     if (req.method === 'GET') {
       if (!isAdmin(req)) return reply(res, 401, { error: 'กรุณาเข้าสู่ระบบผู้ดูแล' });
+      if (process.env.APPS_SCRIPT_URL) return reply(res, 200, { rows: (await bridge('list')).rows });
       const data = await values(SUMMARY, 'A:N');
       const rows = (data.values || []).slice(1).map(row => ({
         id: row[0], submittedAt: row[1], name: row[2], type: row[3], objectives: row[4], target: row[5], period: row[6], proposer: row[7], department: row[8], total: Number(row[9] || 0), items: JSON.parse(row[10] || '[]'), notes: row[11], status: row[12], tabName: row[13]
@@ -111,6 +122,7 @@ module.exports = async (req, res) => {
       if (!isAdmin(req)) return reply(res, 401, { error: 'กรุณาเข้าสู่ระบบผู้ดูแล' });
       const id = text(req.body?.id, 80), index = Number(req.body?.itemIndex), amount = nonNegative(req.body?.amount);
       if (!id || !Number.isInteger(index) || index < 0 || !Number.isFinite(amount) || amount > 1e12) return reply(res, 400, { error: 'ข้อมูลแก้ไขไม่ถูกต้อง' });
+      if (process.env.APPS_SCRIPT_URL) return reply(res, 200, await bridge('update', { id, itemIndex: index, amount }));
       const data = await values(SUMMARY, 'A:N');
       const rowIndex = (data.values || []).findIndex((row, i) => i > 0 && row[0] === id);
       if (rowIndex < 1) return reply(res, 404, { error: 'ไม่พบโครงการ' });
@@ -127,6 +139,10 @@ module.exports = async (req, res) => {
     }
     if (req.method === 'POST') {
       if (req.body?.website) return reply(res, 200, { ok: true });
+      if (process.env.APPS_SCRIPT_URL) {
+        const proposal = validate(req.body || {});
+        return reply(res, 201, await bridge('submit', { proposal }));
+      }
       const proposal = validate(req.body || {}), id = crypto.randomUUID(), title = tabName(proposal.name, id);
       await createProjectTab(title, proposal, id);
       const existing = await values(SUMMARY, 'A1:N1');
