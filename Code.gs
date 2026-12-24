@@ -101,8 +101,9 @@ function submit_(book,p){
   if(!p||!p.name||!Array.isArray(p.items)||!p.items.length)throw Error('ข้อมูลโครงการไม่ครบ');
   const s=overview_(book),id=nextId_(s),items=p.items.map(it=>({name:String(it.name),activityName:String(it.activityName||''),factors:it.factors,total:amount_(it.total)}));
   const total=items.reduce((n,it)=>n+it.total,0),title=detail_(book,p,id,items);
-  s.appendRow([id,new Date().toISOString(),p.name,p.type,p.objectives,p.target,p.period,p.proposer,p.department,total,JSON.stringify(items),p.notes||'','รออนุมัติ',title,'','','','','',budgetKey_(items),p.proposerEmail||'']);
+  s.appendRow([id,new Date(),p.name,p.type,p.objectives,p.target,p.period,p.proposer,p.department,total,JSON.stringify(items),p.notes||'','รออนุมัติ',title,'','','','','',budgetKey_(items),p.proposerEmail||'']);
   s.getRange(s.getLastRow(),1).setNumberFormat('@').setValue(id);
+  s.getRange(s.getLastRow(),2).setNumberFormat('dd/MM/yyyy HH:mm:ss');
   linkProjectName_(book,s,s.getLastRow(),p.name,title);
   let emailSent=false,emailWarning='';
   if(p.proposerEmail){try{sendPdf_(p,id,items,total,false);emailSent=true}catch(error){emailWarning=mailError_(error)}}
@@ -260,6 +261,27 @@ function linkOverviewProjects(){
   try{
     const summary=overview_(book);
     rows_(summary).forEach((row,index)=>{if(row[0]!=='')linkProjectName_(book,summary,index+2,row[2],row[13])});
+    SpreadsheetApp.flush();
+  }finally{lock.releaseLock()}
+}
+
+function fixSubmissionTimes(){
+  const book=SpreadsheetApp.openById(SHEET_ID),lock=LockService.getScriptLock();
+  lock.waitLock(30000);
+  try{
+    book.setSpreadsheetTimeZone('Asia/Bangkok');
+    const summary=overview_(book),count=summary.getLastRow()-1;
+    if(count>0){
+      const range=summary.getRange(2,2,count,1);
+      const values=range.getValues().map(([value])=>{
+        if(typeof value==='string'&&/^\d{4}-\d{2}-\d{2}T/.test(value)){
+          const date=new Date(value);
+          if(!isNaN(date.getTime()))return [date];
+        }
+        return [value];
+      });
+      range.setValues(values).setNumberFormat('dd/MM/yyyy HH:mm:ss');
+    }
     SpreadsheetApp.flush();
   }finally{lock.releaseLock()}
 }
