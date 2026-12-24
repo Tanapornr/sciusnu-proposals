@@ -166,12 +166,12 @@ function sendPdf_(p,id,items,total,approved){
   try{
   const body=doc.getBody();body.clear();
   body.setPageWidth(595.28).setPageHeight(841.89).setMarginTop(26).setMarginBottom(26).setMarginLeft(28).setMarginRight(28);
-  body.setAttributes({[DocumentApp.Attribute.FONT_FAMILY]:'Sarabun',[DocumentApp.Attribute.FONT_SIZE]:10});
+  body.setAttributes({[DocumentApp.Attribute.FONT_FAMILY]:'TH SarabunPSK',[DocumentApp.Attribute.FONT_SIZE]:16,[DocumentApp.Attribute.FOREGROUND_COLOR]:'#000000'});
   const heading=body.appendTable([['','แบบเสนอโครงการ วมว.\nSCIUS NU · ศูนย์มหาวิทยาลัยนเรศวร']]).setBorderWidth(0);
   heading.setColumnWidth(0,160).setColumnWidth(1,375);
   heading.getCell(0,0).setBackgroundColor('#302b28');
   try{heading.getCell(0,0).getChild(0).asParagraph().appendInlineImage(UrlFetchApp.fetch('https://sciusnu-proposals.vercel.app/assets/logo-banner-scius.png').getBlob()).setWidth(140).setHeight(31)}catch(error){heading.getCell(0,0).setText('SCIUS NU')}
-  heading.getCell(0,1).getChild(0).asParagraph().setBold(true).setFontSize(15);
+  heading.getCell(0,1).getChild(0).asParagraph().setBold(true).setFontSize(18);
   orangeRule_(body);
   const meta=body.appendTable([
     ['ชื่อโครงการ '+p.name,'ประเภท โครงการ'+p.type],
@@ -180,22 +180,22 @@ function sendPdf_(p,id,items,total,approved){
   ]).setBorderWidth(0);
   meta.setColumnWidth(0,270).setColumnWidth(1,265);
   body.appendParagraph('วัตถุประสงค์ '+p.objectives).setSpacingBefore(8).setSpacingAfter(10);
-  body.appendParagraph('รายละเอียดค่าใช้จ่าย').setBold(true).setFontSize(11);
+  body.appendParagraph('รายละเอียดค่าใช้จ่าย').setBold(true).setFontSize(18);
   const groups=[];
   items.forEach(it=>{let group=groups.find(g=>g.name===it.activityName);if(!group){group={name:it.activityName,items:[]};groups.push(group)}group.items.push(it)});
   groups.forEach((group,index)=>{
-    if(group.name)body.appendParagraph('กิจกรรมที่ '+(index+1)+' '+group.name).setBold(true);
+    if(group.name)body.appendParagraph('กิจกรรมที่ '+(index+1)+' '+group.name).setBold(true).setFontSize(18);
     const rows=[['ลำดับ','รายการ','วิธีคำนวณ','จำนวนเงิน (บาท)']];
     group.items.forEach((item,i)=>rows.push([String(i+1),item.name,calc_(item),moneyPdf_(item.total)]));
     rows.push(['','รวม'+(group.name?'กิจกรรมนี้':'ค่าใช้จ่าย'),'',moneyPdf_(group.items.reduce((sum,it)=>sum+it.total,0))]);
     const table=body.appendTable(rows).setBorderColor('#dddddd').setBorderWidth(0.5);
-    [30,215,180,110].forEach((width,i)=>table.setColumnWidth(i,width));
+    [32,185,208,110].forEach((width,i)=>table.setColumnWidth(i,width));
     for(let r=0;r<table.getNumRows();r++){
       for(let c=0;c<4;c++){
         const cell=table.getCell(r,c);
         cell.setPaddingTop(3).setPaddingBottom(3).setPaddingLeft(3).setPaddingRight(3);
         for(let n=0;n<cell.getNumChildren();n++){
-          const paragraph=cell.getChild(n).asParagraph().setFontSize(9).setSpacingAfter(0).setSpacingBefore(0);
+          const paragraph=cell.getChild(n).asParagraph().setFontSize(16).setSpacingAfter(2).setSpacingBefore(2).setLineSpacing(1.05);
           if(c===3)paragraph.setAlignment(DocumentApp.HorizontalAlignment.RIGHT);
           if(r===0||r===table.getNumRows()-1)paragraph.setBold(true);
         }
@@ -205,9 +205,9 @@ function sendPdf_(p,id,items,total,approved){
   orangeRule_(body);
   const grand=body.appendTable([['รวมเป็นเงินทั้งสิ้น',moneyPdf_(total)+' บาท']]).setBorderWidth(0);
   grand.setColumnWidth(0,335).setColumnWidth(1,200);
-  grand.getCell(0,0).getChild(0).asParagraph().setBold(true).setFontSize(12);
-  grand.getCell(0,1).getChild(0).asParagraph().setBold(true).setFontSize(12).setAlignment(DocumentApp.HorizontalAlignment.RIGHT);
-  body.appendParagraph('หมายเหตุ '+(p.notes||'-')).setFontSize(9);
+  grand.getCell(0,0).getChild(0).asParagraph().setBold(true).setFontSize(18);
+  grand.getCell(0,1).getChild(0).asParagraph().setBold(true).setFontSize(18).setAlignment(DocumentApp.HorizontalAlignment.RIGHT);
+  body.appendParagraph('หมายเหตุ '+(p.notes||'-')).setFontSize(16);
   doc.saveAndClose();
   const pdf=doc.getAs('application/pdf').setName('แบบเสนอโครงการ-'+id+'.pdf');
   const subject=approved?'อนุมัติและปรับงบประมาณโครงการ วมว. เลขที่ '+id:'สำเนาแบบเสนอโครงการ วมว. เลขที่ '+id;
