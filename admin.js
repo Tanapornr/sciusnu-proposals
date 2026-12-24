@@ -97,6 +97,8 @@ function showDetail(project) {
       const nameCells = names.filter(([field]) => field !== 'activityName' || multi).map(([field, label, max]) =>
         '<td>' + (editable ? (field === 'name' ? '<select aria-label="ประเภทรายการ" data-category><option value="">เลือกประเภทค่าใช้จ่าย</option>' + Object.entries(categories).map(([key,type]) => '<option value="'+key+'" '+(item.category===key?'selected':'')+'>'+escapeHtml(type.title)+'</option>').join('')+'</select>' : '') + input(label, field, item[field], 'required maxlength="' + max + '"') : escapeHtml(item[field])) + '</td>').join('');
       const factors = editable ? item.factors.map((factor, position) =>
+        factor.unit === 'ชั่วโมง' && categories[item.category]?.minutes ?
+        '<div class="expense-factor" data-factor="'+position+'"><label>ชั่วโมง'+input('จำนวนชั่วโมง','wholeHours',Math.floor(Number(factor.quantity)||0),'type="number" required min="0" step="1"')+'</label><label>นาที<select data-field="halfMinutes" aria-label="นาที"><option value="0" '+(Number(factor.quantity)%1===0?'selected':'')+'>0 นาที</option><option value="30" '+(Number(factor.quantity)%1===0.5?'selected':'')+'>30 นาที</option></select></label></div>' :
         '<label class="expense-factor" data-factor="' + position + '"><span>' + escapeHtml(factor.unit) + '</span>' +
         input('จำนวน '+factor.unit, 'quantity', factor.quantity, 'type="number" required min="0" step="any"') + '</label>').join('')
         : item.factors.map(factor => escapeHtml(factor.quantity + ' ' + factor.unit)).join(' × ');
@@ -121,7 +123,10 @@ function showDetail(project) {
     const item = draft[Number(event.target.closest('[data-row]').dataset.row)];
     const factor = event.target.closest('[data-factor]');
     const target = factor ? item.factors[Number(factor.dataset.factor)] : item;
-    target[field] = event.target.value;
+    if (field === 'wholeHours' || field === 'halfMinutes') {
+      const box = event.target.closest('[data-factor]');
+      target.quantity = Number(box.querySelector('[data-field="wholeHours"]').value) + Number(box.querySelector('[data-field="halfMinutes"]').value) / 60;
+    } else target[field] = event.target.value;
     dirty = true;
     renderTotals();
   };
