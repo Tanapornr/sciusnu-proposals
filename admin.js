@@ -38,7 +38,11 @@ function showProjects(projects, demo) {
 }
 async function loadProjects() {
   try { showProjects((await api('/api/submissions')).rows, false); }
-  catch { $('#loginBox').classList.remove('hidden'); $('#dashboard').classList.add('hidden'); }
+  catch (error) {
+    $('#loginBox').classList.remove('hidden');
+    $('#dashboard').classList.add('hidden');
+    if (error.message !== 'กรุณาเข้าสู่ระบบผู้ดูแล') $('#loginStatus').textContent = error.message;
+  }
 }
 function showDetail(project) {
   const detail = $('#detail');
