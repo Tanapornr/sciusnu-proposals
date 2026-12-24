@@ -99,6 +99,7 @@ function payload() {
   data.department = multi() ? 'โครงการจัดหลายกิจกรรม' : 'โครงการจัดครั้งเดียว';
   const targets = [['นักเรียน', data.targetStudents], ['อาจารย์คณะ', data.targetFaculty], ['คุณครูโรงเรียน', data.targetTeachers], ['บุคลากรสายสนับสนุน', data.targetStaff], [data.targetOtherLabel?.trim() || 'อื่น ๆ', data.targetOtherCount]];
   data.target = targets.filter(([, count]) => Number(count) > 0).map(([name, count]) => `${name} ${Number(count)} คน`).join(', ');
+  data.notes = [String(data.notes || '').trim(), 'ถัวเฉลี่ยทุกรายการ'].filter((value, index, all) => value && (index === 0 || !all[0].includes(value))).join('\n');
   data.items = activities.flatMap(a => a.items.map(item => ({ name: item.detail.trim(), activityName: multi() ? a.name.trim() : '', factors: factors(item) })));
   return data;
 }
