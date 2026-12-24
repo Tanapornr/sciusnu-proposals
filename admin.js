@@ -20,7 +20,6 @@ function showProjects(projects, demo) {
   demoMode = demo;
   $('#loginBox').classList.add('hidden');
   $('#dashboard').classList.remove('hidden');
-  $('#demoBanner').classList.toggle('hidden', !demo);
   $('#metricCount').textContent = String(projects.length);
   const total = projects.reduce((sum, project) => sum + Number(project.total || 0), 0);
   $('#metricTotal').textContent = money(total);
@@ -48,7 +47,7 @@ function showDetail(project) {
   const detail = $('#detail');
   detail.classList.remove('hidden');
   detail.innerHTML = `<div class="card-head"><div><h2>${escapeHtml(project.name)}</h2><p>${escapeHtml(project.type)} · ผู้เสนอ ${escapeHtml(project.proposer)} · ${escapeHtml(project.status)}</p></div></div>
-    <div class="grid"><div><b>วัตถุประสงค์</b><div class="detail-copy">${escapeHtml(project.objectives)}</div></div><div><b>กลุ่มเป้าหมาย</b><div class="detail-copy">${escapeHtml(project.target)}</div></div><div><b>ระยะเวลาดำเนินงาน</b><div>${escapeHtml(project.period)}</div></div><div><b>หน่วยงาน</b><div>${escapeHtml(project.department)}</div></div></div>
+    <div class="grid"><div><b>วัตถุประสงค์</b><div class="detail-copy">${escapeHtml(project.objectives)}</div></div><div><b>กลุ่มเป้าหมาย</b><div class="detail-copy">${escapeHtml(project.target)}</div></div><div><b>ระยะเวลาดำเนินงาน</b><div>${escapeHtml(project.period)}</div></div><div><b>การจัดโครงการ</b><div>${escapeHtml(project.department)}</div></div></div>
     <h2 style="margin-top:22px">รายละเอียดค่าใช้จ่าย</h2><div class="table-wrap"><table><thead><tr><th>ลำดับ</th><th>รายการ</th><th>วิธีคำนวณ</th><th class="right">จำนวนเงิน</th>${demoMode ? '' : '<th>แก้ยอด (บาท)</th>'}</tr></thead><tbody>${project.items.map((item, index) => `<tr><td>${index + 1}</td><td>${escapeHtml(item.name)}</td><td>${item.factors.map((factor) => escapeHtml(factor.quantity) + ' ' + escapeHtml(factor.unit)).join(' × ')}</td><td class="right">${money(item.total)}</td>${demoMode ? '' : `<td><div class="row-actions"><input class="edit-amount" data-index="${index}" type="number" min="0" step="0.01" value="${Number(item.total)}" style="width:130px;margin:0"><button class="save-amount" data-index="${index}" type="button">บันทึก</button></div></td>`}</tr>`).join('')}</tbody><tfoot><tr><th colspan="3">รวมทั้งโครงการ</th><th class="right">${money(project.total)}</th>${demoMode ? '' : '<th></th>'}</tr></tfoot></table></div><p id="detailStatus" class="status" role="status"></p><p>หมายเหตุ: ${escapeHtml(project.notes || '-')}</p>`;
   detail.querySelectorAll('.save-amount').forEach(button => button.onclick = async () => {
     const index = Number(button.dataset.index);
@@ -73,7 +72,6 @@ $('#login').onclick = async () => {
   try { await api('/api/submissions?action=login', 'POST', { password: $('#password').value }); $('#password').value = ''; $('#loginStatus').textContent = ''; await loadProjects(); }
   catch (error) { $('#loginStatus').textContent = error.message; }
 };
-$('#demo').onclick = () => showProjects(demoProjects, true);
 $('#logout').onclick = async () => {
   if (!demoMode) try { await api('/api/submissions?action=logout', 'POST'); } catch {}
   $('#dashboard').classList.add('hidden');
