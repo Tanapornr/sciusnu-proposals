@@ -190,17 +190,10 @@ function sendPdf_(p,id,items,total,approved){
     rows.push(['','รวม'+(group.name?'กิจกรรมนี้':'ค่าใช้จ่าย'),'',moneyPdf_(group.items.reduce((sum,it)=>sum+it.total,0))]);
     const table=body.appendTable(rows).setBorderColor('#dddddd').setBorderWidth(0.5);
     [32,185,208,110].forEach((width,i)=>table.setColumnWidth(i,width));
-    for(let r=0;r<table.getNumRows();r++){
-      for(let c=0;c<4;c++){
-        const cell=table.getCell(r,c);
-        cell.setPaddingTop(3).setPaddingBottom(3).setPaddingLeft(3).setPaddingRight(3);
-        for(let n=0;n<cell.getNumChildren();n++){
-          const paragraph=cell.getChild(n).asParagraph().setFontSize(16).setSpacingAfter(2).setSpacingBefore(2).setLineSpacing(1.05);
-          if(c===3)paragraph.setAlignment(DocumentApp.HorizontalAlignment.RIGHT);
-          if(r===0||r===table.getNumRows()-1)paragraph.setBold(true);
-        }
-      }
-    }
+    table.editAsText().setFontSize(16).setForegroundColor('#000000');
+    table.getRow(0).editAsText().setBold(true);
+    table.getRow(table.getNumRows()-1).editAsText().setBold(true);
+
   });
   orangeRule_(body);
   const grand=body.appendTable([['รวมเป็นเงินทั้งสิ้น',moneyPdf_(total)+' บาท']]).setBorderWidth(0);

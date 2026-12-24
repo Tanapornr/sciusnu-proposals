@@ -17,7 +17,10 @@ function showProjects(projects) {
   $('#metricCount').textContent = String(projects.length);
   const total = projects.reduce((sum, project) => sum + Number(project.total || 0), 0);
   $('#metricTotal').textContent = money(total);
-  $('#metricAverage').textContent = money(projects.length ? total / projects.length : 0);
+  const remaining = 9000000 - total;
+  $('#metricRemaining').textContent = money(remaining);
+  $('#metricRemaining').className = remaining < 0 ? 'budget-negative' : 'budget-positive';
+  $('#balanceLabel').textContent = remaining < 0 ? 'เกินวงเงินงบประมาณ' : 'งบประมาณคงเหลือ';
   const host = $('#projectRows');
   host.replaceChildren();
   projects.slice().reverse().forEach((project) => {

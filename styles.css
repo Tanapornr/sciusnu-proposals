@@ -39,3 +39,5 @@
 @media(max-width:640px){.project-info-grid{grid-template-columns:1fr;gap:10px}.project-detail-heading{gap:10px}#detail .project-detail-heading h2{font-size:1.3rem}.project-status{padding:6px 10px;font-size:.76rem}.project-info-block{padding:14px}.project-type{margin-left:6px}}
 
 .pill.approval-green{background:#e6f4eb;color:#28774b;border:1px solid #bde0ca}.pill.approval-pending{background:#fff0d7;color:#966014}.approval-date{display:block;margin-top:7px;color:#397850;font-size:.75rem;line-height:1.6;white-space:nowrap}
+
+.metrics{grid-template-columns:repeat(4,minmax(0,1fr))}.budget-positive{color:#28774b!important}.budget-negative{color:#c5342f!important}@media(max-width:900px){.metrics{grid-template-columns:repeat(2,minmax(0,1fr))}}@media(max-width:480px){.metrics{grid-template-columns:1fr}}
