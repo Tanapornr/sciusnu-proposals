@@ -14,6 +14,8 @@ const categories = {
   bus: { title: 'ค่าเช่าเหมารถบัสพร้อมน้ำมันเชื้อเพลิง', quantity: 'จำนวนคัน', time: 'จำนวนวัน', rate: 'อัตรา (บาท/คัน/วัน)', unit: 'คัน', timeUnit: 'วัน' },
   airfare: { title: 'ค่าบัตรโดยสารเครื่องบิน', rate: 'จำนวนเงิน (บาท)' },
   registration: { title: 'ค่าลงทะเบียน', quantity: 'จำนวนคน', rate: 'อัตรา (บาท/คน)', unit: 'คน' },
+  overtime: { title: 'ค่าปฏิบัติงานนอกเวลาราชการ', quantity: 'จำนวนคน', time: 'จำนวนชั่วโมง', rate: 'อัตรา (บาท/คน/ชั่วโมง)', unit: 'คน', timeUnit: 'ชั่วโมง' },
+  poster: { title: 'ค่าจ้างเหมาทำโปสเตอร์', rate: 'จำนวนเงิน (บาท)' },
   materials: { title: 'ค่าวัสดุ', rate: 'จำนวนเงิน (บาท)' },
   other: { title: 'ค่าอื่น ๆ', rate: 'จำนวนเงิน (บาท)' }
 };
@@ -21,6 +23,20 @@ const newItem = () => ({ category: 'speaker', detail: 'ค่าวิทยา�
 const newActivity = () => ({ name: '', items: [newItem()] });
 let activities = [newActivity()];
 const multi = () => $('#arrangement').value === 'หลายกิจกรรม';
+let proposers = [];
+const normalized = value => String(value || '').replace(/\s+/g, ' ').trim().toLocaleLowerCase('th-TH');
+fetch('/proposers.json').then(r => r.json()).then(rows => { proposers = rows; }).catch(() => { $('#formStatus').textContent = 'โหลดรายชื่อผู้เสนอไม่สำเร็จ กรุณารีเฟรชหน้าเว็บ'; });
+const proposerInput = $('#proposer'), suggestions = $('#proposerSuggestions');
+function showSuggestions() {
+  const query = normalized(proposerInput.value);
+  const found = query.length < 2 ? [] : proposers.filter(person => normalized(person.name).includes(query)).slice(0, 8);
+  suggestions.replaceChildren();
+  found.forEach(person => { const button = document.createElement('button'); button.type = 'button'; button.className = 'suggestion'; button.setAttribute('role', 'option'); button.textContent = person.name; button.onmousedown = event => event.preventDefault(); button.onclick = () => { proposerInput.value = person.name; suggestions.classList.add('hidden'); }; suggestions.append(button); });
+  suggestions.classList.toggle('hidden', found.length === 0);
+}
+proposerInput.addEventListener('input', showSuggestions);
+proposerInput.addEventListener('blur', () => setTimeout(() => suggestions.classList.add('hidden'), 120));
+proposerInput.addEventListener('keydown', event => { if (event.key === 'Escape') suggestions.classList.add('hidden'); if (event.key === 'Enter' && !suggestions.classList.contains('hidden')) { event.preventDefault(); suggestions.querySelector('button')?.click(); } });
 
 function amount(item) {
   const type = categories[item.category];
@@ -85,6 +101,8 @@ $('#arrangement').onchange = () => { if (!multi()) activities = [activities[0] |
 $('#addActivity').onclick = () => { activities.push(newActivity()); render(); };
 
 function validateActivities() {
+  if (![...document.querySelectorAll('.target-count')].some(input => Number(input.value) > 0)) return 'กรุณากรอกจำนวนกลุ่มเป้าหมายอย่างน้อยหนึ่งกลุ่ม';
+  if (!proposers.some(person => normalized(person.name) === normalized(proposerInput.value))) return 'กรุณาเลือกชื่อผู้เสนอโครงการจากรายชื่อที่แสดง';
   if (!activities.length || activities.some(a => !a.items.length)) return 'กรุณาเพิ่มรายการค่าใช้จ่ายทุกกิจกรรม';
   if (multi() && activities.some(a => !a.name.trim())) return 'กรุณากรอกชื่อกิจกรรมให้ครบ';
   for (const activity of activities) for (const item of activity.items) {
@@ -96,13 +114,15 @@ function validateActivities() {
 function payload() {
   const data = Object.fromEntries(new FormData($('#form')));
   data.department = multi() ? 'โครงการจัดหลายกิจกรรม' : 'โครงการจัดครั้งเดียว';
-  data.items = activities.flatMap(a => a.items.map(item => ({ name: multi() ? `[${a.name.trim()}] ${item.detail.trim()}` : item.detail.trim(), factors: factors(item) })));
+  const targets = [['นักเรียน', data.targetStudents], ['อาจารย์คณะ', data.targetFaculty], ['คุณครูโรงเรียน', data.targetTeachers], ['บุคลากรสายสนับสนุน', data.targetStaff], [data.targetOtherLabel?.trim() || 'อื่น ๆ', data.targetOtherCount]];
+  data.target = targets.filter(([, count]) => Number(count) > 0).map(([name, count]) => `${name} ${Number(count)} คน`).join(', ');
+  data.items = activities.flatMap(a => a.items.map(item => ({ name: item.detail.trim(), activityName: multi() ? a.name.trim() : '', factors: factors(item) })));
   return data;
 }
 function buildPrint() {
   const data = payload();
   const groups = activities.map((a, i) => `<section class="print-group"><h3>${multi() ? `${i + 1}. ${safe(a.name)}` : 'รายละเอียดค่าใช้จ่าย'}</h3><table><thead><tr><th>ลำดับ</th><th>รายการ</th><th>วิธีคำนวณ</th><th>จำนวนเงิน (บาท)</th></tr></thead><tbody>${a.items.map((it, j) => `<tr><td>${j + 1}</td><td>${safe(it.detail)}</td><td>${safe(factorText(it))}</td><td class="right">${money(amount(it))}</td></tr>`).join('')}<tr class="subtotal"><td colspan="3">รวม${multi() ? 'กิจกรรมนี้' : 'ค่าใช้จ่าย'}</td><td class="right">${money(a.items.reduce((s, it) => s + amount(it), 0))}</td></tr></tbody></table></section>`).join('');
-  $('#printView').innerHTML = `<div class="print-heading"><img src="/assets/logo-banner-scius.png" alt=""><div><h1>แบบเสนอโครงการ วมว.</h1><p>SCIUS NU · ศูนย์มหาวิทยาลัยนเรศวร</p></div></div><div class="print-meta"><div><b>ชื่อโครงการ</b> ${safe(data.name)}</div><div><b>ประเภท</b> โครงการ${safe(data.type)}</div><div><b>การจัดโครงการ</b> ${safe(data.department)}</div><div><b>ผู้เสนอ</b> ${safe(data.proposer)}</div><div><b>ระยะเวลา</b> ${safe(data.period)}</div><div><b>กลุ่มเป้าหมาย</b> ${safe(data.target)}</div></div><p class="print-objective"><b>วัตถุประสงค์</b> ${safe(data.objectives)}</p>${groups}<div class="print-grand"><span>รวมเป็นเงินทั้งสิ้น</span><strong>${money(activities.flatMap(a => a.items).reduce((s, it) => s + amount(it), 0))}</strong></div><p class="print-notes">หมายเหตุ: ${safe(data.notes || '-')}</p>`;
+  $('#printView').innerHTML = `<div class="print-heading"><div class="print-brand"><img src="/assets/logo-banner-scius.png" alt="โลโก้ วมว. ศูนย์มหาวิทยาลัยนเรศวร"></div><div><h1>แบบเสนอโครงการ วมว.</h1><p>SCIUS NU · ศูนย์มหาวิทยาลัยนเรศวร</p></div></div><div class="print-meta"><div><b>ชื่อโครงการ</b> ${safe(data.name)}</div><div><b>ประเภท</b> โครงการ${safe(data.type)}</div><div><b>การจัดโครงการ</b> ${safe(data.department)}</div><div><b>ผู้เสนอ</b> ${safe(data.proposer)}</div><div><b>ระยะเวลา</b> ${safe(data.period)}</div><div><b>กลุ่มเป้าหมาย</b> ${safe(data.target)}</div></div><p class="print-objective"><b>วัตถุประสงค์</b> ${safe(data.objectives)}</p>${groups}<div class="print-grand"><span>รวมเป็นเงินทั้งสิ้น</span><strong>${money(activities.flatMap(a => a.items).reduce((s, it) => s + amount(it), 0))}</strong></div><p class="print-notes">หมายเหตุ: ${safe(data.notes || '-')}</p>`;
 }
 $('#print').onclick = () => { const error = validateActivities(); if (error) return $('#formStatus').textContent = error; if (!$('#form').reportValidity()) return; buildPrint(); window.print(); };
 $('#closeModal').onclick = () => $('#successModal').classList.add('hidden');
@@ -112,7 +132,7 @@ $('#form').onsubmit = async e => {
   try {
     const response = await fetch('/api/submissions', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload()) });
     const result = await response.json(); if (!response.ok) throw Error(result.error || 'ส่งข้อมูลไม่สำเร็จ');
-    $('#successMessage').textContent = `รหัส ${result.id} · งบประมาณรวม ${money(result.total)}`;
+    $('#successMessage').textContent = `รหัสโครงการ ${result.id} · งบประมาณรวม ${money(result.total)}${result.emailSent ? ' · ส่ง PDF ไปยังอีเมลผู้เสนอแล้ว' : (result.emailWarning ? ' · อีเมลยังส่งไม่สำเร็จ: ' + result.emailWarning : '')}`;
     $('#successModal').classList.remove('hidden'); $('#formStatus').textContent = '';
     $('#form').reset(); activities = [newActivity()]; render();
   } catch (err) { $('#formStatus').textContent = 'ส่งไม่สำเร็จ: ' + err.message; }
