@@ -22,7 +22,8 @@ function amount_(v){const n=Number(v);if(!Number.isFinite(n)||n<0||n>1e12)throw 
 function nextId_(s){const n=rows_(s).reduce((m,r)=>/^\d+$/.test(String(r[0]))?Math.max(m,Number(r[0])):m,0);return String(n+1).padStart(2,'0')}
 function title_(book,name,id){
   const base=String(name).replaceAll('[',' ').replaceAll(']',' ').replaceAll(':',' ').replaceAll('*',' ').replaceAll('?',' ').replaceAll('/',' ').replaceAll('\\',' ').trim().slice(0,90)||'โครงการ';
-  return book.getSheetByName(base)?base+' ('+id+')':base;
+  const title=String(id).padStart(2,'0')+' - '+base;
+  return title.slice(0,100);
 }
 function calc_(item){return(item.factors||[]).map(f=>f.quantity+' '+f.unit).join(' × ')}
 function budgetKey_(items){
@@ -69,7 +70,7 @@ function list_(book){
 }
 function detail_(book,p,id,items,existing){
   const title=existing?existing.getName():title_(book,p.name,id);
-  const tab=existing||book.insertSheet(title),multi=p.department==='โครงการจัดหลายกิจกรรม';
+  const tab=existing||book.insertSheet(title,book.getNumSheets()),multi=p.department==='โครงการจัดหลายกิจกรรม';
   const groups=[];items.forEach(it=>{const name=multi?it.activityName:'';let g=groups.find(x=>x.name===name);if(!g){g={name,items:[]};groups.push(g)}g.items.push(it)});
   const rows=[[p.name,'','',''],['ผู้เสนอโครงการ',p.proposer,'',''],['รหัสโครงการ',id,'',''],['ลำดับ','รายการค่าใช้จ่าย','วิธีคำนวณ','จำนวนเงิน (บาท)']],heads=[],subs=[];
   groups.forEach((g,gi)=>{
@@ -224,4 +225,24 @@ function sendProjectMail_(p,id,total,message,pdf,subject){
   const options={to:p.proposerEmail,subject:subject||'ผลการพิจารณาโครงการ วมว. เลขที่ '+id,body:message+'\nชื่อโครงการ '+p.name+'\nผู้เสนอ '+p.proposer+'\nงบประมาณ '+moneyPdf_(total)+' บาท',htmlBody:html};
   if(pdf)options.attachments=[pdf];
   MailApp.sendEmail(options);
+}
+
+function organizeProjectSheets(){
+  const book=SpreadsheetApp.openById(SHEET_ID),lock=LockService.getScriptLock();
+  lock.waitLock(30000);
+  try{
+    const summary=overview_(book), records=rows_(summary).map((row,index)=>({row,index})).filter(x=>x.row[0]!=='');
+    records.sort((a,b)=>String(a.row[0]).localeCompare(String(b.row[0]),'en',{numeric:true}));
+    book.setActiveSheet(summary);book.moveActiveSheet(1);
+    records.forEach((record,index)=>{
+      const row=record.row,tab=book.getSheetByName(row[13]);
+      if(!tab)return;
+      const title=title_(book,String(row[2]),String(row[0]).padStart(2,'0'));
+      const conflict=book.getSheetByName(title);
+      if(conflict&&conflict.getSheetId()!==tab.getSheetId())throw Error('ชื่อแท็บซ้ำ '+title);
+      if(tab.getName()!==title){tab.setName(title);summary.getRange(record.index+2,14).setValue(title)}
+      book.setActiveSheet(tab);book.moveActiveSheet(index+2);
+    });
+    book.setActiveSheet(summary);SpreadsheetApp.flush();
+  }finally{lock.releaseLock()}
 }

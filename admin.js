@@ -23,7 +23,7 @@ function showProjects(projects) {
   $('#balanceLabel').textContent = remaining < 0 ? 'เกินวงเงินงบประมาณ' : 'งบประมาณคงเหลือ';
   const host = $('#projectRows');
   host.replaceChildren();
-  projects.slice().reverse().forEach((project) => {
+  projects.slice().sort((a, b) => String(a.id).localeCompare(String(b.id), 'th', { numeric: true })).forEach((project) => {
     const row = document.createElement('tr');
     row.className = 'clickable';
     row.innerHTML = `<td><b>${escapeHtml(project.id)}</b></td><td>${escapeHtml(new Date(project.submittedAt).toLocaleDateString('th-TH'))}</td><td><b>${escapeHtml(project.name)}</b></td><td>${escapeHtml(project.type)}</td><td>${escapeHtml(project.proposer)}</td><td class="right"><b>${money(project.total)}</b></td><td><span class="pill ${project.status === 'อนุมัติแล้ว' ? 'approval-green' : 'approval-pending'}">${escapeHtml(project.status === 'อนุมัติแล้ว' ? project.status : 'รออนุมัติ')}</span>${project.status === 'อนุมัติแล้ว' && project.approvedAt ? '<small class="approval-date">อนุมัติเมื่อ ' + escapeHtml(dateTime(project.approvedAt)) + ' น.</small>' : ''}</td>`;
