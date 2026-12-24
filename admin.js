@@ -71,7 +71,7 @@ function showDetail(project) {
     + history('แก้ไขล่าสุดโดย', project.editedBy, project.editedAt) + history('อนุมัติโดย', project.approvedBy, project.approvedAt)
     + '<div class="project-info-grid">' + [['วัตถุประสงค์', project.objectives], ['กลุ่มเป้าหมาย', project.target], ['ระยะเวลาดำเนินงาน', project.period], ['การจัดโครงการ', project.department]].map(([label,value]) =>
       '<div class="project-info-block"><span class="project-info-label">' + label + '</span><div class="detail-copy">' + escapeHtml(value) + '</div></div>').join('') + '</div>'
-    + '<h2 class="expense-section-title">รายละเอียดค่าใช้จ่าย · รหัส ' + escapeHtml(project.id) + '</h2><form id="expenseForm"><div class="table-wrap"><table><thead><tr><th>ลำดับ</th>'
+    + '<h2 class="expense-section-title">รายละเอียดค่าใช้จ่าย · รหัส ' + escapeHtml(project.id) + '</h2><form id="expenseForm" class="admin-expense-form"><div class="admin-expense-heading"><table><thead><tr><th>ลำดับ</th>'
     + (multi ? '<th>กิจกรรม</th>' : '') + '<th>รายการ</th><th>วิธีคำนวณ</th><th class="right">จำนวนเงิน</th>' + (editable ? '<th></th>' : '')
     + '</tr></thead><tbody id="expenses"></tbody></table></div><div id="expenseTotals"></div><p>หมายเหตุ ' + escapeHtml(project.notes || '-')
     + '</p><div class="row-actions">'
@@ -105,9 +105,9 @@ function showDetail(project) {
         '<label class="expense-factor" data-factor="' + position + '"><span>' + escapeHtml(factor.unit) + '</span>' +
         input('จำนวน '+factor.unit, 'quantity', factor.quantity, 'type="number" required min="0" step="any"') + '</label>').join('')
         : item.factors.map(factor => escapeHtml(factor.quantity + ' ' + factor.unit)).join(' × ');
-      return '<tr data-row="' + index + '"><td>' + (index + 1) + '</td>' + nameCells + '<td>' + factors
+      return '<tr class="admin-budget-row" data-row="' + index + '"><td class="admin-row-number">' + (index + 1) + '</td>' + nameCells + '<td class="admin-calculation">' + factors
         + '</td><td class="right" data-total="' + index + '"></td>'
-        + (editable ? '<td><button type="button" class="secondary" data-action="removeItem">ลบรายการ</button></td>' : '') + '</tr>';
+        + (editable ? '<td class="admin-remove"><button type="button" class="danger" data-action="removeItem" aria-label="ลบรายการ">×</button></td>' : '') + '</tr>';
     }).join('');
     renderTotals();
   }

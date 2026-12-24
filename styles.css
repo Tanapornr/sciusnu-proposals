@@ -78,3 +78,29 @@
 .expense-card .line-total{font-size:1rem}
 .expense-card .activity-total{padding-top:16px;margin-top:16px;font-size:.9rem}
 @media(max-width:750px){.expense-card{padding:22px 18px}.expense-card .activity{padding:14px}.expense-card .budget-row-top{grid-template-columns:28px 1fr 34px;gap:10px}.expense-card .budget-row-top .category{grid-column:2}.expense-card .budget-row-top .detail{grid-column:2;grid-row:2}.expense-card .budget-row-top .line-total{grid-column:2;grid-row:3;text-align:left}.expense-card .budget-row-top .remove-item{grid-column:3;grid-row:1}.expense-card .calc-grid{grid-template-columns:repeat(2,minmax(0,1fr));margin-left:0}.expense-card .formula{margin-left:0}}
+
+.admin-expense-form .admin-expense-heading>table{display:block;width:100%;border:0}
+.admin-expense-form thead{display:none}
+.admin-expense-form tbody{display:grid;gap:16px}
+.admin-expense-form .admin-budget-row{display:grid;grid-template-columns:30px minmax(180px,1fr) 150px 36px;gap:12px;align-items:start;padding:18px;border:1px solid #e9e4de;border-radius:12px;background:#fff}
+.admin-expense-form .admin-budget-row:hover{background:#fff}
+.admin-expense-form td{border:0;padding:0;min-width:0}
+.admin-expense-form .admin-row-number{display:grid;place-items:center;width:28px;height:28px;border-radius:8px;background:#fff0e5;color:#a64c18;font-weight:600;grid-column:1;grid-row:1;margin-top:8px}
+.admin-expense-form td:has([data-field="name"]){grid-column:2;grid-row:1}
+.admin-expense-form td:has([data-field="name"]) select{width:240px;max-width:100%;margin:0 0 8px}
+.admin-expense-form td:has([data-field="name"]) input{margin:0}
+.admin-expense-form input,.admin-expense-form select{height:44px;font-weight:400;font-size:.9rem;border-color:#e2ddd7}
+.admin-expense-form td[data-total]{grid-column:3;grid-row:1;font-size:1rem;font-weight:600;color:#a64c18;white-space:nowrap;padding-top:10px}
+.admin-expense-form .admin-remove{grid-column:4;grid-row:1;padding-top:4px}
+.admin-expense-form .admin-remove button{padding:5px 10px;font-size:1.2rem}
+.admin-expense-form .admin-calculation{grid-column:2/-1;display:flex;flex-wrap:wrap;gap:14px;margin-top:4px}
+.admin-expense-form .expense-factor{display:flex;flex-direction:column;align-items:stretch;gap:4px;min-width:120px;flex:1;margin:0;font-weight:400;font-size:.78rem;color:#786b60}
+.admin-expense-form .expense-factor:has([data-field="wholeHours"]){flex-direction:row;gap:14px;flex:2;min-width:240px}
+.admin-expense-form .expense-factor>label{flex:1;font-weight:400;font-size:.78rem;color:#786b60;min-width:0}
+.admin-expense-form .expense-factor input{margin:0;width:100%}
+.admin-expense-form .expense-factor select{margin:0}
+.admin-expense-form #expenseTotals{padding:18px 20px;background:#fff0e5;border:1px solid #f4d6bf;border-radius:12px;margin:20px 0 14px}
+.admin-expense-form #expenseTotals p{margin:4px 0}
+.admin-expense-form #expenseTotals strong{color:#a64c18;font-size:1.15rem}
+.admin-expense-form>.row-actions{margin-top:18px;gap:10px}
+@media(max-width:650px){.admin-expense-form .admin-budget-row{grid-template-columns:28px minmax(0,1fr) 34px;padding:14px;gap:10px}.admin-expense-form td[data-total]{grid-column:2;grid-row:2;text-align:left;padding-top:0}.admin-expense-form .admin-remove{grid-column:3}.admin-expense-form .admin-calculation{grid-column:1/-1;grid-row:3}.admin-expense-form .expense-factor{min-width:110px}.admin-expense-form td:has([data-field="name"]) select{width:100%}}
