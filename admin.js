@@ -9,7 +9,9 @@ async function api(url, method = 'GET', body) {
   return data;
 }
 
+let currentProjects = [];
 function showProjects(projects) {
+  currentProjects = projects;
   $('#loginBox').classList.add('hidden');
   $('#dashboard').classList.remove('hidden');
   $('#metricCount').textContent = String(projects.length);
@@ -47,6 +49,17 @@ function showDetail(project) {
   const editable = !approved && Boolean(project.version);
   const multi = project.department === 'โครงการจัดหลายกิจกรรม' || project.items.some(item => item.activityName);
   const draft = structuredClone(project.items);
+  draft.forEach(item => {
+    item.category = Object.keys(categories).find(key => categories[key].title === item.name) || '';
+  });
+  const categoryFactors = key => {
+    const type = categories[key], factors = [];
+    if (type.quantity) factors.push({ quantity: '', unit: type.unit });
+    if (type.time) factors.push({ quantity: '', unit: type.timeUnit });
+    if (type.days) factors.push({ quantity: '', unit: 'วัน' });
+    factors.push({ quantity: '', unit: type.rate.replace('อัตรา (', '').replace('จำนวนเงิน (', '').replace(')', '') });
+    return factors;
+  };
   let dirty = false;
   const history = (label, by, at) => at ? '<p>' + label + ' ' + escapeHtml(by) + ' · ' + escapeHtml(dateTime(at)) + ' น.</p>' : '';
   detail.classList.remove('hidden');
@@ -82,13 +95,10 @@ function showDetail(project) {
     $('#expenses').innerHTML = draft.map((item, index) => {
       const names = [['activityName', 'ชื่อกิจกรรม', 150], ['name', 'ชื่อรายการค่าใช้จ่าย', 300]];
       const nameCells = names.filter(([field]) => field !== 'activityName' || multi).map(([field, label, max]) =>
-        '<td>' + (editable ? input(label, field, item[field], 'required maxlength="' + max + '"') : escapeHtml(item[field])) + '</td>').join('');
+        '<td>' + (editable ? (field === 'name' ? '<select aria-label="ประเภทรายการ" data-category><option value="">เลือกประเภทค่าใช้จ่าย</option>' + Object.entries(categories).map(([key,type]) => '<option value="'+key+'" '+(item.category===key?'selected':'')+'>'+escapeHtml(type.title)+'</option>').join('')+'</select>' : '') + input(label, field, item[field], 'required maxlength="' + max + '"') : escapeHtml(item[field])) + '</td>').join('');
       const factors = editable ? item.factors.map((factor, position) =>
-        '<div class="expense-factor" data-factor="' + position + '">' +
-        input('จำนวน', 'quantity', factor.quantity, 'type="number" required min="0" step="any"') +
-        input('หน่วย', 'unit', factor.unit, 'maxlength="40" placeholder="หน่วย"') +
-        (item.factors.length > 1 ? '<button type="button" class="secondary" data-action="removeFactor" aria-label="ลบตัวคูณ">×</button>' : '') + '</div>').join('')
-        + (item.factors.length < 4 ? '<button type="button" class="secondary" data-action="addFactor">เพิ่มตัวคูณ</button>' : '')
+        '<label class="expense-factor" data-factor="' + position + '"><span>' + escapeHtml(factor.unit) + '</span>' +
+        input('จำนวน '+factor.unit, 'quantity', factor.quantity, 'type="number" required min="0" step="any"') + '</label>').join('')
         : item.factors.map(factor => escapeHtml(factor.quantity + ' ' + factor.unit)).join(' × ');
       return '<tr data-row="' + index + '"><td>' + (index + 1) + '</td>' + nameCells + '<td>' + factors
         + '</td><td class="right" data-total="' + index + '"></td>'
@@ -96,6 +106,15 @@ function showDetail(project) {
     }).join('');
     renderTotals();
   }
+  form.onchange = event => {
+    if (!event.target.hasAttribute('data-category') || !event.target.value) return;
+    const item = draft[Number(event.target.closest('[data-row]').dataset.row)];
+    item.category = event.target.value;
+    item.name = categories[item.category].title;
+    item.factors = categoryFactors(item.category);
+    dirty = true;
+    renderItems();
+  };
   form.oninput = event => {
     const field = event.target.dataset.field;
     if (!field) return;
@@ -111,12 +130,10 @@ function showDetail(project) {
     if (!editable || !button || button.type !== 'button') return;
     if (button.id === 'addExpense') {
       if (draft.length >= 200) return;
-      draft.push({ name: '', activityName: '', factors: [{ quantity: '', unit: 'บาท' }] });
+      draft.push({ category: 'speaker', name: categories.speaker.title, activityName: '', factors: categoryFactors('speaker') });
     } else {
       const index = Number(button.closest('[data-row]').dataset.row);
       if (button.dataset.action === 'removeItem') draft.splice(index, 1);
-      if (button.dataset.action === 'addFactor') draft[index].factors.push({ quantity: '', unit: '' });
-      if (button.dataset.action === 'removeFactor') draft[index].factors.splice(Number(button.closest('[data-factor]').dataset.factor), 1);
     }
     dirty = true;
     renderItems();
@@ -145,7 +162,7 @@ function showDetail(project) {
         : 'โครงการยังอยู่ในสถานะรออนุมัติ';
       dialog.showModal();
       try {
-        const updated = (await api('/api/submissions')).rows;
+        const updated = result.project ? currentProjects.map(row => row.id === project.id ? result.project : row) : (await api('/api/submissions')).rows;
         showProjects(updated);
         const current = updated.find(row => row.id === project.id);
         if (current) showDetail(current);

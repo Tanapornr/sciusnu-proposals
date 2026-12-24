@@ -15,7 +15,7 @@ function doPost(e){
 }
 function overview_(book){
   let s=book.getSheetByName(OVERVIEW);if(!s)s=book.insertSheet(OVERVIEW,0);
-  s.getRange(1,1,1,HEADERS.length).setValues([HEADERS]);s.setFrozenRows(1);s.getRange('A:A').setNumberFormat('@');return s;
+  if(s.getRange(1,HEADERS.length).getValue()!==HEADERS[HEADERS.length-1]){s.getRange(1,1,1,HEADERS.length).setValues([HEADERS]);s.setFrozenRows(1)}return s;
 }
 function rows_(s){return s.getLastRow()<2?[]:s.getRange(2,1,s.getLastRow()-1,HEADERS.length).getValues()}
 function amount_(v){const n=Number(v);if(!Number.isFinite(n)||n<0||n>1e12)throw Error('จำนวนเงินไม่ถูกต้อง');return n}
@@ -135,8 +135,9 @@ function review_(book,q){
       q.approve?q.actor:'',q.approve?now:'',q.approve?'รอส่ง':'',baseline,email||'']]);
     SpreadsheetApp.flush();
   }
-  if(!q.approve)return {approved:false};
-  if(row[18]==='ส่งแล้ว')return {approved:true,emailSent:true};
+  const latest=()=>readProject_(book,s.getRange(i+2,1,1,HEADERS.length).getValues()[0]);
+  if(!q.approve)return {approved:false,project:latest()};
+  if(row[18]==='ส่งแล้ว')return {approved:true,emailSent:true,project:latest()};
   try{
     if(!email)throw Error('ไม่พบอีเมลผู้เสนอ');
     const p={...project,proposerEmail:email};
@@ -144,10 +145,10 @@ function review_(book,q){
     else sendProjectMail_(p,id,total,'อนุมัติโครงการเรียบร้อยแล้ว');
   }catch(error){
     s.getRange(i+2,19).setValue('ส่งไม่สำเร็จ');
-    return {approved:true,emailSent:false,emailWarning:mailError_(error)};
+    return {approved:true,emailSent:false,emailWarning:mailError_(error),project:latest()};
   }
   s.getRange(i+2,19).setValue('ส่งแล้ว');
-  return {approved:true,emailSent:true};
+  return {approved:true,emailSent:true,project:latest()};
 }
 function mailError_(error){
   const message=String(error.message||error);
