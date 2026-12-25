@@ -160,3 +160,5 @@
 .print-group .subtotal td{font-weight:600;background:#fff}
 .print-group th:last-child,.print-group td:last-child{text-align:right}
 }
+
+.budget-metric-note{display:block;margin-top:5px;color:#93877b;font-size:.7rem;font-weight:400}
