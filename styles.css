@@ -129,3 +129,12 @@
 .admin-expense-readonly th:last-child{width:150px}
 .admin-expense-readonly td{line-height:1.8;overflow-wrap:anywhere}
 .expense-original td{line-height:1.7;overflow-wrap:anywhere}
+
+#expenseTotals{margin-top:22px}
+.project-grand-total{display:grid;gap:8px;width:min(100%,440px);margin:16px 0 0 auto;padding:20px 24px;border:2px solid #e9631a;border-radius:14px;background:#fff3e8;text-align:right}
+.project-grand-total>span{font-size:.95rem;font-weight:500;color:#76533c}
+#detail .project-grand-total>strong{font-size:1.65rem;font-weight:700;line-height:1.4;color:#ac4510}
+.project-grand-total>small{font-size:.8rem;color:#786759}
+.admin-expense-form #expenseTotals{padding:0;background:transparent;border:0}
+.additional-project-notes{margin-top:14px!important;font-size:.85rem}
+@media(max-width:650px){.project-grand-total{width:100%;padding:18px}#detail .project-grand-total>strong{font-size:1.4rem}}

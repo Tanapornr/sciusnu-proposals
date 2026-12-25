@@ -78,7 +78,7 @@ function showDetail(project, editing = false) {
       '<div class="project-info-block"><span class="project-info-label">' + label + '</span><div class="detail-copy">' + escapeHtml(value) + '</div></div>').join('') + '</div>'
     + '<h2 class="expense-section-title">รายละเอียดค่าใช้จ่าย · รหัส ' + escapeHtml(project.id) + '</h2><form id="expenseForm" class="' + (editable ? 'admin-expense-form' : 'admin-expense-readonly') + '"><div class="admin-expense-heading"><table><thead><tr><th>ลำดับ</th>'
     + (multi ? '<th>กิจกรรม</th>' : '') + '<th>รายการ</th><th>วิธีคำนวณ</th><th class="right">จำนวนเงิน (บาท)</th>' + (editable ? '<th></th>' : '')
-    + '</tr></thead><tbody id="expenses"></tbody></table></div><div id="expenseTotals"></div><p>หมายเหตุ ' + escapeHtml(project.notes || '-')
+    + '</tr></thead><tbody id="expenses"></tbody></table></div><div id="expenseTotals"></div><p class="additional-project-notes">หมายเหตุเพิ่มเติม ' + escapeHtml(project.notes || '-')
     + '</p><div class="row-actions">'
     + (editable ? '<button type="button" class="secondary" id="addExpense">เพิ่มรายการ</button><button type="submit" class="secondary" id="saveBudget">บันทึกงบ</button><button type="submit" id="approveBudget">บันทึกและอนุมัติ</button>' : '')
     + (approved && project.emailStatus && project.emailStatus !== 'ส่งแล้ว' ? '<button type="submit" id="retryNotice">ส่งอีเมลแจ้งผลอีกครั้ง</button>' : '')
@@ -116,7 +116,7 @@ function showDetail(project, editing = false) {
       if (item.activityName) groups.set(item.activityName, (groups.get(item.activityName) || 0) + total);
     });
     $('#expenseTotals').innerHTML = [...groups].map(([name, total]) => '<p>' + escapeHtml(name) + ' · ' + money(total) + '</p>').join('')
-      + '<p><strong>รวมทั้งโครงการ ' + money(draft.reduce((sum, item) => sum + subtotal(item), 0)) + '</strong></p>';
+      + '<div class="project-grand-total"><span>รวมทั้งโครงการ</span><strong>' + money(draft.reduce((sum, item) => sum + subtotal(item), 0)) + '</strong><small>หมายเหตุ ถัวเฉลี่ยทุกรายการ</small></div>';
   }
   function renderItems() {
     $('#expenses').innerHTML = draft.map((item, index) => {
