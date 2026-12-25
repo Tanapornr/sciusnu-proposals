@@ -29,6 +29,7 @@ function amount(item) {
 }
 function factors(item) {
   const type = categories[item.category];
+  if (type.route && item.returnTrip) return [{ quantity: amount(item), unit: 'บาท (รวมขาไปและขากลับ)' }];
   const list = [];
   if (type.quantity) list.push({ quantity: Number(item.quantity), unit: type.unit });
   if (type.time) list.push({ quantity: type.minutes ? Number(item.times) + Number(item.minutes || 0) / 60 : Number(item.times), unit: type.timeUnit });
@@ -38,6 +39,7 @@ function factors(item) {
 }
 function factorText(item) {
   const type = categories[item.category];
+  if (type.route && item.returnTrip) return 'ขาไป '+(item.quantity || 0)+' คน × '+(item.price || 0)+' บาท + ขากลับ '+(item.returnTrip.quantity || 0)+' คน × '+(item.returnTrip.price || 0)+' บาท';
   if (!type.quantity && !type.time) return 'จำนวนเงิน';
   const values = [];
   if (type.quantity) values.push(`${item.quantity || 0} ${type.unit}`);
