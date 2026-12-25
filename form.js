@@ -60,10 +60,22 @@ function render() {
     activity.items.forEach((item, ii) => {
       const type = categories[item.category], row = document.createElement('div'); row.className = 'budget-row';
       const options = Object.entries(categories).map(([key, val]) => `<option value="${key}" ${key === item.category ? 'selected' : ''}>${safe(val.title)}</option>`).join('');
-      row.innerHTML = `<div class="budget-row-top"><span class="row-num">${ii + 1}</span><select class="category" aria-label="ประเภทรายการ">${options}</select><input class="detail" aria-label="รายละเอียดเพิ่มเติม" value="${safe(item.detail)}" maxlength="300"><strong class="line-total">${money(amount(item))}</strong><button type="button" class="danger remove-item" aria-label="ลบรายการ">×</button></div><div class="calc-grid">${type.quantity ? field(type.quantity, 'quantity', item.quantity) : ''}${type.time ? field(type.time, 'times', item.times, type.minutes ? '1' : 'any') : ''}${type.minutes ? `<label>นาที<select class="minutes"><option value="0" ${Number(item.minutes || 0) === 0 ? 'selected' : ''}>0 นาที</option><option value="30" ${Number(item.minutes) === 30 ? 'selected' : ''}>30 นาที</option></select></label>` : ''}${type.days ? field('จำนวนวัน', 'days', item.days) : ''}${field(type.rate, 'price', item.price, '0.01')}</div><div class="formula">${safe(factorText(item))}</div>`;
+      row.innerHTML = `<div class="budget-row-top"><span class="row-num">${ii + 1}</span><select class="category" aria-label="ประเภทรายการ">${options}</select><input class="detail" aria-label="รายละเอียดเพิ่มเติม" value="${safe(item.detail)}" maxlength="300"><strong class="line-total">${money(amount(item))}</strong><button type="button" class="danger remove-item" aria-label="ลบรายการ">×</button></div><div class="calc-grid">${type.route ? `<label>ต้นทาง<input class="route-from" maxlength="100" value="${safe(item.origin || '')}" placeholder="เช่น พิษณุโลก"></label><label>ปลายทาง<input class="route-to" maxlength="100" value="${safe(item.destination || '')}" placeholder="เช่น ดอนเมือง"></label>` : ''}${type.quantity ? field(type.quantity, 'quantity', item.quantity) : ''}${type.time ? field(type.time, 'times', item.times, type.minutes ? '1' : 'any') : ''}${type.minutes ? `<label>นาที<select class="minutes"><option value="0" ${Number(item.minutes || 0) === 0 ? 'selected' : ''}>0 นาที</option><option value="30" ${Number(item.minutes) === 30 ? 'selected' : ''}>30 นาที</option></select></label>` : ''}${type.days ? field('จำนวนวัน', 'days', item.days) : ''}${field(type.rate, 'price', item.price, '0.01')}</div><div class="formula">${safe(factorText(item))}</div>${type.route ? '<button type="button" class="secondary add-return">＋ เพิ่มขากลับ</button>' : ''}`;
       row.querySelector('.category').onchange = e => { item.category = e.target.value; item.detail = categories[item.category].title; item.quantity = item.times = item.days = item.minutes = item.price = ''; render(); };
       row.querySelector('.detail').oninput = e => { item.detail = e.target.value; };
       for (const key of ['quantity', 'times', 'days', 'minutes', 'price']) row.querySelector('.' + key)?.addEventListener('input', e => { item[key] = e.target.value; totals(); row.querySelector('.formula').textContent = factorText(item); });
+      const updateRoute = () => {
+        item.detail = categories[item.category].title + (item.origin || item.destination ? ' ' + (item.origin || '') + ' → ' + (item.destination || '') : '');
+        row.querySelector('.detail').value = item.detail;
+      };
+      row.querySelector('.route-from')?.addEventListener('input', event => { item.origin = event.target.value; updateRoute(); });
+      row.querySelector('.route-to')?.addEventListener('input', event => { item.destination = event.target.value; updateRoute(); });
+      row.querySelector('.add-return')?.addEventListener('click', () => {
+        const back = { ...newItem(), category: 'airfare', origin: item.destination || '', destination: item.origin || '', quantity: item.quantity };
+        back.detail = categories.airfare.title + ' ' + back.origin + ' → ' + back.destination;
+        activity.items.splice(ii + 1, 0, back);
+        render();
+      });
       row.querySelector('.remove-item').onclick = () => { activity.items.splice(ii, 1); render(); };
       list.append(row);
     });

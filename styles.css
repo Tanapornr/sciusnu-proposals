@@ -115,3 +115,5 @@
 .admin-expense-readonly td{vertical-align:top;padding:12px 10px}
 .admin-expense-readonly td:nth-child(2){min-width:180px}
 @media(max-width:1100px){.expense-comparison{grid-template-columns:1fr}}
+
+.expense-card .add-return{margin:10px 0 0 36px;font-size:.8rem;padding:8px 12px}@media(max-width:650px){.expense-card .add-return{margin-left:0}}
