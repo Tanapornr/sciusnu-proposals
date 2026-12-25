@@ -142,8 +142,16 @@ module.exports = async (req, res) => {
       if (!id || !version) return reply(res, 400, { error: 'กรุณาเปิดรายละเอียดโครงการล่าสุด' });
       const approve = body.approve === true;
       const items = body.items == null && approve ? null : validateItems(body.items, false);
+      let projectChanges;
+      if(body.projectChanges){
+        projectChanges = {};
+        for(const [key, limit] of Object.entries({name:200,objectives:3000,target:500,period:300,notes:1000})){
+          projectChanges[key]=text(body.projectChanges[key],limit);
+          if(key!=='notes'&&!projectChanges[key])return reply(res,400,{error:'กรอกข้อมูลโครงการให้ครบ'});
+        }
+      }
       const result = await bridge('review', {
-        id, version, items, approve, actor: text(process.env.ADMIN_DISPLAY_NAME, 100) || 'แอดมิน',
+        id, version, items, approve, projectChanges, actor: text(process.env.ADMIN_DISPLAY_NAME, 100) || 'แอดมิน',
         contacts: proposers.map(({ name, email }) => ({ name, email }))
       });
       return reply(res, 200, result);

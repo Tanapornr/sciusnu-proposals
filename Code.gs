@@ -52,7 +52,7 @@ function readProject_(book,r){
   }
   const total=items.reduce((sum,it)=>sum+Number(it.total),0);
   const status=approved?'อนุมัติแล้ว':'รออนุมัติ';
-  const version=budgetKey_(items)+'/'+status;
+  const version=Utilities.base64EncodeWebSafe(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256,JSON.stringify([budgetKey_(items),status,r[2],r[4],r[5],r[6],r[11]])));
   return {id:String(r[0]).padStart(2,'0'),submittedAt:r[1],name:r[2],type:r[3],objectives:r[4],target:r[5],period:r[6],proposer:r[7],department:r[8],total,items,notes:r[11],status,tabName:r[13],editedBy:r[14],editedAt:r[15],approvedBy:r[16],approvedAt:r[17],emailStatus:r[18],originalItems:r[21]?JSON.parse(r[21]):null,version};
 }
 function list_(book){
@@ -118,10 +118,13 @@ function review_(book,q){
   if(project.version!==q.version)throw Object.assign(Error('ข้อมูลโครงการเปลี่ยนแล้ว กรุณาโหลดหน้าใหม่ก่อนดำเนินการ'),{status:409});
   const approved=project.status==='อนุมัติแล้ว';
   if(approved&&!q.approve)throw Error('โครงการนี้อนุมัติแล้ว');
+  const changes=!approved&&q.projectChanges;
+  const metadataChanged=Boolean(changes&&['name','objectives','target','period','notes'].some(key=>String(project[key]||'')!==String(changes[key]||'')));
+  if(changes)Object.assign(project,changes);
   const before=budgetKey_(project.items), baseline=originalBudgetKey_(row);
   const items=approved?project.items:(q.items||project.items);
   if(!approved&&q.items&&(items.length<1||items.length>200||project.department==='โครงการจัดหลายกิจกรรม'&&items.some(it=>!it.activityName)))throw Error('ตรวจสอบจำนวนรายการและชื่อกิจกรรม');
-  const after=budgetKey_(items), edited=!approved&&before!==after;
+  const after=budgetKey_(items), edited=!approved&&(before!==after||metadataChanged);
   const budgetChanged=baseline!==after;
   const now=new Date().toISOString(), total=items.reduce((sum,it)=>sum+it.total,0);
   const email=row[20]||(q.contacts||[]).find(person=>String(person.name).replace(/\s+/g,' ').trim()===String(project.proposer).replace(/\s+/g,' ').trim())?.email;
@@ -132,8 +135,14 @@ function review_(book,q){
       if(!tab)throw Error('ไม่พบแท็บรายละเอียดโครงการ');
       detail_(book,project,id,items,tab);
     }
+    if(metadataChanged){
+      const safeCell=value=>String(value||'').startsWith('=')?"'"+value:value;
+      s.getRange(i+2,3).setValue(safeCell(project.name));
+      s.getRange(i+2,5,1,3).setValues([[project.objectives,project.target,project.period].map(safeCell)]);
+      linkProjectName_(book,s,i+2,project.name,project.tabName);
+    }
     s.getRange(i+2,10,1,12).setValues([[total,JSON.stringify(items),
-      String(row[11]||'').startsWith('=')?"'"+row[11]:row[11],
+      String(project.notes||'').startsWith('=')?"'"+project.notes:project.notes||'',
       q.approve?'อนุมัติแล้ว':'รออนุมัติ',project.tabName,
       edited?q.actor:row[14],edited?now:row[15],
       q.approve?q.actor:'',q.approve?now:'',q.approve?'รอส่ง':'',baseline,email||'']]);

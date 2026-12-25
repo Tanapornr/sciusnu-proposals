@@ -85,6 +85,23 @@ function showDetail(project, editing = false) {
     + (approved && project.emailStatus && project.emailStatus !== 'ส่งแล้ว' ? '<button type="submit" id="retryNotice">ส่งอีเมลแจ้งผลอีกครั้ง</button>' : '')
     + '</div><p id="detailStatus" class="status" role="status"></p></form>';
   const form = $('#expenseForm');
+  if(editable){
+    const nameInput=document.createElement('input');
+    nameInput.id='editProjectName'; nameInput.value=project.name; nameInput.maxLength=200; nameInput.required=true; nameInput.setAttribute('aria-label','ชื่อโครงการ');
+    detail.querySelector('.project-detail-heading h2').replaceChildren(nameInput);
+    const fields=['objectives','target','period'];
+    detail.querySelectorAll('.project-info-block').forEach((block,index)=>{
+      if(index>2)return;
+      const input=document.createElement(index===2?'input':'textarea');
+      input.dataset.projectField=fields[index]; input.value=project[fields[index]]||''; input.required=true;
+      input.maxLength=index===0?3000:index===1?500:300;
+      input.setAttribute('aria-label',block.querySelector('.project-info-label').textContent);
+      block.querySelector('.detail-copy').replaceChildren(input);
+    });
+    const notes=document.createElement('textarea');
+    notes.id='editProjectNotes';notes.value=project.notes||'';notes.maxLength=1000;notes.setAttribute('aria-label','หมายเหตุเพิ่มเติม');
+    form.querySelector('.additional-project-notes').append(notes);
+  }
   if (canEdit && !editing) {
     const button = document.createElement('button');
     button.type = 'button'; button.textContent = 'ปรับแก้ไข';
@@ -205,6 +222,7 @@ function showDetail(project, editing = false) {
     try {
       const result = await api('/api/submissions', 'PATCH', {
         id: project.id, version: project.version, approve,
+        projectChanges: editable ? {name:$('#editProjectName').value,objectives:detail.querySelector('[data-project-field="objectives"]').value,target:detail.querySelector('[data-project-field="target"]').value,period:detail.querySelector('[data-project-field="period"]').value,notes:$('#editProjectNotes').value} : undefined,
         items: !approved && (dirty || !approve) ? draft : null
       });
       const dialog = $('#reviewDialog');
