@@ -55,7 +55,7 @@ function showDetail(project, editing = false) {
   const draft = structuredClone(project.items);
   draft.forEach(item => {
     item.category = Object.keys(categories).find(key => categories[key].title === item.name) || '';
-    if(item.category === 'allowance') item.billingUnit = item.factors.some(f => f.unit === 'มื้อ/วัน' || f.unit === 'บาท/คน/มื้อ') ? 'meal' : 'day';
+    if(item.category === 'allowance') item.billingUnit = item.factors.some(f => f.unit === 'มื้อ' || f.unit === 'มื้อ/วัน' || f.unit === 'บาท/คน/มื้อ') ? 'meal' : 'day';
   });
   const categoryFactors = (key, billingUnit = 'day') => {
     const type = expenseType({category:key,billingUnit}), factors = [];

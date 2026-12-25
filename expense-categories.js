@@ -20,5 +20,5 @@ const categories = {
 
 function expenseType(item) {
   if(item.category !== 'allowance' || item.billingUnit !== 'meal') return categories[item.category];
-  return {...categories[item.category], time:'จำนวนมื้อต่อวัน', timeUnit:'มื้อ/วัน', days:true, rate:'อัตรา (บาท/คน/มื้อ)', defaultRate:80};
+  return {...categories[item.category], time:'จำนวนมื้อ', timeUnit:'มื้อ', days:false, rate:'อัตรา (บาท/คน/มื้อ)', defaultRate:80};
 }
