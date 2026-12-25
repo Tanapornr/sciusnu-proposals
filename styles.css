@@ -117,3 +117,5 @@
 @media(max-width:1100px){.expense-comparison{grid-template-columns:1fr}}
 
 .expense-card .add-return{margin:10px 0 0 36px;font-size:.8rem;padding:8px 12px}@media(max-width:650px){.expense-card .add-return{margin-left:0}}
+
+.return-trip{margin:16px 0 0 36px;padding-top:16px;border-top:1px dashed #e5dcd2}.return-trip-heading{display:flex;justify-content:space-between;align-items:center;font-size:.85rem;color:#766b61}.return-trip-heading button{padding:5px 10px;font-size:.75rem}.expense-card .return-trip .calc-grid{margin-left:0}.expense-card .return-trip .formula{margin-left:0}@media(max-width:650px){.return-trip{margin-left:0}}
