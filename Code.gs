@@ -190,7 +190,7 @@ function sendPdf_(p,id,items,total,approved){
     if(group.name)body.appendParagraph('กิจกรรมที่ '+(index+1)+' '+group.name).setBold(true).setFontSize(18);
     const rows=[['ลำดับ','รายการ','วิธีคำนวณ','จำนวนเงิน (บาท)']];
     group.items.forEach((item,i)=>rows.push([String(i+1),item.name,calc_(item),moneyPdf_(item.total)]));
-    rows.push(['','รวม'+(group.name?'กิจกรรมนี้':'ค่าใช้จ่าย'),'',moneyPdf_(group.items.reduce((sum,it)=>sum+it.total,0))]);
+    rows.push(['','รวม'+(group.name?'กิจกรรมนี้':'ค่าใช้จ่าย')+'\nถัวเฉลี่ยทุกรายการ','',moneyPdf_(group.items.reduce((sum,it)=>sum+it.total,0))]);
     const table=body.appendTable(rows).setBorderColor('#dddddd').setBorderWidth(0.5);
     [32,185,208,110].forEach((width,i)=>table.setColumnWidth(i,width));
     table.editAsText().setFontSize(16).setForegroundColor('#000000');
@@ -206,8 +206,8 @@ function sendPdf_(p,id,items,total,approved){
   body.appendParagraph('หมายเหตุ '+(p.notes||'-')).setFontSize(16);
   doc.saveAndClose();
   const pdf=doc.getAs('application/pdf').setName('แบบเสนอโครงการ-'+id+'.pdf');
-  const subject=approved?'อนุมัติและปรับงบประมาณโครงการ วมว. เลขที่ '+id:'สำเนาแบบเสนอโครงการ วมว. เลขที่ '+id;
-  const message=approved?'โครงการ '+p.name+' ได้รับการอนุมัติและปรับงบประมาณเรียบร้อยแล้ว แนบเอกสาร PDF ฉบับปรับปรุงมาด้วย':'แนบสำเนาแบบเสนอโครงการ '+p.name;
+  const subject=approved?'อนุมัติและปรับงบประมาณโครงการ วมว. เลขที่ '+id:'เสนอโครงการ วมว. เลขที่ '+id;
+  const message=approved?'โครงการ '+p.name+' ได้รับการอนุมัติและปรับงบประมาณเรียบร้อยแล้ว แนบเอกสาร PDF ฉบับปรับปรุงมาด้วย':'ขอเสนอโครงการ '+p.name;
   sendProjectMail_(p,id,total,message,pdf,subject);
   }finally{
     try{DriveApp.getFileById(doc.getId()).setTrashed(true)}catch(error){console.error(error.message)}
@@ -226,7 +226,14 @@ function sendProjectMail_(p,id,total,message,pdf,subject){
   const html='<div style="background:#f7f5f2;padding:28px 12px;font-family:Tahoma,Arial,sans-serif;color:#302b28"><table role="presentation" style="max-width:600px;width:100%;margin:auto;background:#fff;border:1px solid #eadfd5;border-radius:16px;border-collapse:separate;overflow:hidden" cellpadding="0" cellspacing="0"><tr><td style="background:#302b28;color:white;padding:24px 28px"><div style="color:#ffb47f;font-size:13px">SCIUS NU · ศูนย์มหาวิทยาลัยนเรศวร</div><h1 style="margin:10px 0 0;font-size:22px">แบบเสนอโครงการ วมว.</h1></td></tr><tr><td style="padding:28px"><p style="color:#a64815;margin:0 0 8px;font-size:13px">โครงการเลขที่ '+esc(id)+'</p><h2 style="margin:0 0 22px;font-size:22px;line-height:1.5">'+esc(p.name)+'</h2><p style="margin:0;color:#75695e;font-size:13px">ผู้เสนอโครงการ</p><p style="margin:6px 0 22px;font-size:17px">'+esc(p.proposer)+'</p><div style="padding:20px;background:#fff0e5;border-left:4px solid #e9631a"><div style="font-size:13px;color:#8d4c23">งบประมาณรวม</div><div style="font-size:28px;font-weight:bold;margin-top:8px">'+moneyPdf_(total)+' บาท</div></div><p style="line-height:1.8;margin:22px 0 0">'+esc(message)+'</p>'+(pdf?'<p style="font-size:13px;color:#75695e">แนบเอกสารรายละเอียดโครงการ PDF มาพร้อมอีเมลนี้</p>':'')+'</td></tr><tr><td style="padding:16px 28px;border-top:1px solid #eee5dc;color:#8d8176;font-size:12px">ระบบเสนอโครงการ วมว. · SCIUS NU</td></tr></table></div>';
   const options={to:p.proposerEmail,subject:subject||'ผลการพิจารณาโครงการ วมว. เลขที่ '+id,body:message+'\nชื่อโครงการ '+p.name+'\nผู้เสนอ '+p.proposer+'\nงบประมาณ '+moneyPdf_(total)+' บาท',htmlBody:html};
   if(pdf)options.attachments=[pdf];
+  options.htmlBody=html.replace('<h2 style=', '<p style="margin:0 0 16px;line-height:1.8">เรียน '+esc(p.proposer)+'</p><h2 style=');
   MailApp.sendEmail(options);
+  const executiveGreeting='เรียน ผู้อำนวยการโครงการ วมว. และรองผู้อำนวยการโครงการ วมว. ทั้งสองท่าน';
+  MailApp.sendEmail({...options,
+    to:'thiraneek@nu.ac.th,thanongsakno@nu.ac.th,pitakpo@nu.ac.th',
+    body:executiveGreeting+'\n\n'+options.body,
+    htmlBody:html.replace('<h2 style=', '<p style="margin:0 0 16px;line-height:1.8">'+executiveGreeting+'</p><h2 style=')
+  });
 }
 
 function organizeProjectSheets(){

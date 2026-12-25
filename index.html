@@ -25,7 +25,7 @@
       </div></fieldset>
       <label>ระยะเวลาดำเนินงาน <span class="required">*</span><input name="period" required placeholder="1–3 สิงหาคม 2570"></label>
       <label class="proposer-field">ผู้เสนอโครงการ <span class="required">*</span><small>พิมพ์ชื่ออย่างน้อย 2 ตัวอักษร แล้วเลือกชื่อที่แสดง</small><input name="proposer" id="proposer" required autocomplete="off" placeholder="พิมพ์ชื่อเพื่อค้นหา"><div id="proposerSuggestions" class="suggestions hidden" role="listbox"></div></label>
-      <label class="wide notes-field">หมายเหตุ <span class="optional-label">(ถ้ามี)</span><textarea name="notes">ถัวเฉลี่ยทุกรายการ</textarea></label>
+      <label class="wide notes-field">หมายเหตุ <span class="optional-label">(ถ้ามี)</span><textarea name="notes" placeholder="ระบุหมายเหตุเพิ่มเติม (ถ้ามี)"></textarea></label>
       <input class="hidden" name="website" tabindex="-1" autocomplete="off">
     </div></section>
     <section class="card expense-card"><div class="card-head"><div><h2>รายละเอียดค่าใช้จ่าย</h2><p>เลือกประเภทรายการ แล้วพิมพ์รายละเอียดเพิ่มในช่องข้างกันได้ เช่น “ค่าวิทยากรภายใน” หรือ “ค่าน้ำมันเชื้อเพลิง พิษณุโลก–กรุงเทพ” หากไม่พบรายการ ให้เลือก “ค่าอื่น ๆ” ลบข้อความเดิมในช่องรายละเอียด แล้วพิมพ์รายการที่ต้องการ</p></div></div><div id="activities"></div><button type="button" id="addActivity" class="secondary hidden">＋ เพิ่มรายละเอียดค่าใช้จ่าย / กิจกรรม</button><div class="sum-box"><span>รวมงบประมาณทุกกิจกรรม</span><strong id="grand">0.00 บาท</strong></div></section>

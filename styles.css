@@ -104,3 +104,5 @@
 .admin-expense-form #expenseTotals strong{color:#a64c18;font-size:1.15rem}
 .admin-expense-form>.row-actions{margin-top:18px;gap:10px}
 @media(max-width:650px){.admin-expense-form .admin-budget-row{grid-template-columns:28px minmax(0,1fr) 34px;padding:14px;gap:10px}.admin-expense-form td[data-total]{grid-column:2;grid-row:2;text-align:left;padding-top:0}.admin-expense-form .admin-remove{grid-column:3}.admin-expense-form .admin-calculation{grid-column:1/-1;grid-row:3}.admin-expense-form .expense-factor{min-width:110px}.admin-expense-form td:has([data-field="name"]) select{width:100%}}
+
+.allocation-note{display:block;font-weight:400;font-size:.76rem;color:#8c7b6b;margin-top:4px}

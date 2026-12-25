@@ -27,7 +27,6 @@ function validate(body) {
     target: text(body.target, 500), period: text(body.period, 300), proposer: text(body.proposer, 200),
     department: text(body.department, 200), notes: text(body.notes, 1000)
   };
-  if (!proposal.notes.includes('ถัวเฉลี่ยทุกรายการ')) proposal.notes = [proposal.notes, 'ถัวเฉลี่ยทุกรายการ'].filter(Boolean).join('\n');
   if (!proposal.name || !['ใหม่', 'เดิม'].includes(proposal.type) || !proposal.objectives || !proposal.target || !proposal.period || !proposal.proposer) throw Error('กรอกข้อมูลโครงการที่จำเป็นให้ครบ');
   if (!['โครงการจัดครั้งเดียว', 'โครงการจัดหลายกิจกรรม'].includes(proposal.department)) throw Error('กรุณาเลือกการจัดโครงการ');
   const person = proposers.find(row => normalized(row.name) === normalized(proposal.proposer));
