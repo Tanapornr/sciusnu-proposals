@@ -58,14 +58,15 @@ function showDetail(project, editing = false) {
   const draft = structuredClone(project.items);
   draft.forEach(item => {
     item.category = Object.keys(categories).find(key => categories[key].title === item.name) || '';
+    if(item.category === 'overtime') item.dayType = item.factors.some(f=>f.unit.includes('นักขัตฤกษ์')) ? 'holiday' : 'weekday';
     if(item.category === 'allowance') item.billingUnit = item.factors.some(f => f.unit === 'มื้อ' || f.unit === 'มื้อ/วัน' || f.unit === 'บาท/คน/มื้อ') ? 'meal' : 'day';
   });
-  const categoryFactors = (key, billingUnit = 'day') => {
-    const type = expenseType({category:key,billingUnit}), factors = [];
+  const categoryFactors = (key, billingUnit = 'day', dayType = 'weekday') => {
+    const type = expenseType({category:key,billingUnit,dayType}), factors = [];
     if (type.quantity) factors.push({ quantity: '', unit: type.unit });
     if (type.time) factors.push({ quantity: '', unit: type.timeUnit });
     if (type.days) factors.push({ quantity: '', unit: 'วัน' });
-    factors.push({ quantity: key === 'allowance' ? type.defaultRate : '', unit: type.rate.replace('อัตรา (', '').replace('จำนวนเงิน (', '').replace(')', '') });
+    factors.push({ quantity: ['allowance','overtime'].includes(key) ? type.defaultRate : '', unit: type.rate.replace('อัตรา (', '').replace('จำนวนเงิน (', '').replace(')', '') });
     return factors;
   };
   let dirty = false;
@@ -120,6 +121,7 @@ function showDetail(project, editing = false) {
   }
   function renderItems() {
     $('#expenses').innerHTML = draft.map((item, index) => {
+      const dayChoice = editable && item.category === 'overtime' ? '<label>ประเภทวัน<select data-day-type><option value="weekday" '+(item.dayType!=='holiday'?'selected':'')+'>วันธรรมดา</option><option value="holiday" '+(item.dayType==='holiday'?'selected':'')+'>วันเสาร์–อาทิตย์/วันหยุดนักขัตฤกษ์</option></select></label>' : '';
       const billing = editable && item.category === 'allowance' ? '<label>หน่วยคำนวณ<select data-billing><option value="day" '+(item.billingUnit!=='meal'?'selected':'')+'>วัน</option><option value="meal" '+(item.billingUnit==='meal'?'selected':'')+'>มื้อ</option></select></label>' : '';
       const names = [['activityName', 'ชื่อกิจกรรม', 150], ['name', 'ชื่อรายการค่าใช้จ่าย', 300]];
       const nameCells = names.filter(([field]) => field !== 'activityName' || multi).map(([field, label, max]) =>
@@ -130,13 +132,22 @@ function showDetail(project, editing = false) {
         '<label class="expense-factor" data-factor="' + position + '"><span>' + escapeHtml(factor.unit) + '</span>' +
         input('จำนวน '+factor.unit, 'quantity', factor.quantity, 'type="number" required min="0" step="any"') + '</label>').join('')
         : item.factors.map(factor => escapeHtml(numberText(factor.quantity) + ' ' + factor.unit)).join(' × ');
-      return '<tr class="admin-budget-row" data-row="' + index + '"><td class="admin-row-number">' + (index + 1) + '</td>' + nameCells + '<td class="admin-calculation">' + billing + factors
+      return '<tr class="admin-budget-row" data-row="' + index + '"><td class="admin-row-number">' + (index + 1) + '</td>' + nameCells + '<td class="admin-calculation">' + dayChoice + billing + factors
         + '</td><td class="right" data-total="' + index + '"></td>'
         + (editable ? '<td class="admin-remove"><button type="button" class="danger" data-action="removeItem" aria-label="ลบรายการ">×</button></td>' : '') + '</tr>';
     }).join('');
     renderTotals();
   }
   form.onchange = event => {
+    if(event.target.hasAttribute('data-day-type')) {
+      const item = draft[Number(event.target.closest('[data-row]').dataset.row)];
+      item.dayType = event.target.value;
+      const people = item.factors[0].quantity;
+      const days = item.factors.find(f=>f.unit==='วัน')?.quantity || '';
+      item.factors = categoryFactors('overtime', 'day', item.dayType);
+      item.factors[0].quantity = people; item.factors[1].quantity = days;
+      dirty = true; renderItems(); return;
+    }
     if(event.target.hasAttribute('data-billing')) {
       const item = draft[Number(event.target.closest('[data-row]').dataset.row)];
       item.billingUnit = event.target.value;

@@ -12,13 +12,14 @@ const categories = {
   bus: { title: 'ค่าเช่าเหมารถบัสพร้อมน้ำมันเชื้อเพลิง', quantity: 'จำนวนคัน', time: 'จำนวนวัน', rate: 'อัตรา (บาท/คัน/วัน)', unit: 'คัน', timeUnit: 'วัน' },
   airfare: { title: 'ค่าบัตรโดยสารเครื่องบิน', quantity: 'จำนวนคน', rate: 'ราคาต่อคน (บาท/คน)', unit: 'คน', route: true },
   registration: { title: 'ค่าลงทะเบียน', quantity: 'จำนวนคน', rate: 'อัตรา (บาท/คน)', unit: 'คน' },
-  overtime: { title: 'ค่าปฏิบัติงานนอกเวลาราชการ', quantity: 'จำนวนคน', time: 'จำนวนชั่วโมง', rate: 'อัตรา (บาท/คน/ชั่วโมง)', unit: 'คน', timeUnit: 'ชั่วโมง' },
+  overtime: { title: 'ค่าปฏิบัติงานนอกเวลาราชการ', quantity: 'จำนวนคน', time: 'จำนวนวัน', rate: 'อัตรา (บาท/คน/วัน · วันธรรมดา)', unit: 'คน', timeUnit: 'วัน', defaultRate:200 },
   poster: { title: 'ค่าจ้างเหมาทำโปสเตอร์', rate: 'จำนวนเงิน (บาท)' },
   materials: { title: 'ค่าวัสดุ', rate: 'จำนวนเงิน (บาท)' },
   other: { title: 'ค่าอื่น ๆ', rate: 'จำนวนเงิน (บาท)' }
 };
 
 function expenseType(item) {
+  if(item.category === 'overtime' && item.dayType === 'holiday') return {...categories.overtime,rate:'อัตรา (บาท/คน/วัน · วันเสาร์–อาทิตย์/วันหยุดนักขัตฤกษ์)',defaultRate:420};
   if(item.category !== 'allowance' || item.billingUnit !== 'meal') return categories[item.category];
   return {...categories[item.category], time:'จำนวนมื้อ', timeUnit:'มื้อ', days:false, rate:'อัตรา (บาท/คน/มื้อ)', defaultRate:80};
 }
