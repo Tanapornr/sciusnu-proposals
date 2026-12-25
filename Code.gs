@@ -1,5 +1,5 @@
 const SHEET_ID='1ivUPdP_ktsbN5tIJenM7MQ5gWtWfSJW7GFzwUjMMMI8',OVERVIEW='ภาพรวมโครงการ';
-const HEADERS=['รหัสโครงการ','วันที่ส่ง','ชื่อโครงการ','ประเภท','วัตถุประสงค์','กลุ่มเป้าหมาย','ระยะเวลาดำเนินงาน','ผู้เสนอโครงการ','การจัดโครงการ','งบประมาณรวม','รายละเอียดค่าใช้จ่าย JSON','หมายเหตุ','สถานะ','แท็บรายละเอียด','แก้ไขโดย','แก้ไขเมื่อ','อนุมัติโดย','อนุมัติเมื่อ','อีเมลแจ้งผล','ลายนิ้วมืองบตั้งต้น','อีเมลผู้เสนอ','รายการที่เสนอเดิม JSON'];
+const HEADERS=['รหัสโครงการ','วันที่ส่ง','ชื่อโครงการ','ประเภท','วัตถุประสงค์','กลุ่มเป้าหมาย','ระยะเวลาดำเนินงาน','ผู้เสนอโครงการ','การจัดโครงการ','งบประมาณรวม','รายละเอียดค่าใช้จ่าย JSON','หมายเหตุ','สถานะ','แท็บรายละเอียด','แก้ไขโดย','แก้ไขเมื่อ','อนุมัติโดย','อนุมัติเมื่อ','อีเมลแจ้งผล','ลายนิ้วมืองบตั้งต้น','อีเมลผู้เสนอ','รายการที่เสนอเดิม JSON','ผู้ร่วมรับผิดชอบ JSON'];
 function json_(x){return ContentService.createTextOutput(JSON.stringify(x)).setMimeType(ContentService.MimeType.JSON)}
 function doPost(e){
   try{
@@ -7,7 +7,7 @@ function doPost(e){
     if(!key||q.token!==key)throw Error('ไม่ได้รับอนุญาตให้เชื่อมต่อชีต');
     const book=SpreadsheetApp.openById(SHEET_ID),lock=LockService.getScriptLock();lock.waitLock(30000);
     try{
-      const result=q.action==='list'?list_(book):q.action==='submit'?submit_(book,q.proposal):q.action==='review'?review_(book,q):null;
+      const result=q.action==='list'?list_(book):q.action==='submit'?submit_(book,q.proposal):q.action==='review'?review_(book,q):q.action==='responsibilities'?responsibilities_(book,q):null;
       if(!result)throw Error('คำสั่งไม่ถูกต้อง');
       return json_({ok:true,...result});
     }finally{try{SpreadsheetApp.flush()}finally{lock.releaseLock()}}
@@ -53,10 +53,11 @@ function readProject_(book,r){
   const total=items.reduce((sum,it)=>sum+Number(it.total),0);
   const status=approved?'อนุมัติแล้ว':'รออนุมัติ';
   const version=Utilities.base64EncodeWebSafe(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256,JSON.stringify([budgetKey_(items),status,r[2],r[4],r[5],r[6],r[11]])));
-  return {id:String(r[0]).padStart(2,'0'),submittedAt:r[1],name:r[2],type:r[3],objectives:r[4],target:r[5],period:r[6],proposer:r[7],department:r[8],total,items,notes:r[11],status,tabName:r[13],editedBy:r[14],editedAt:r[15],approvedBy:r[16],approvedAt:r[17],emailStatus:r[18],originalItems:r[21]?JSON.parse(r[21]):null,version};
+  return {id:String(r[0]).padStart(2,'0'),submittedAt:r[1],name:r[2],type:r[3],objectives:r[4],target:r[5],period:r[6],proposer:r[7],department:r[8],total,items,notes:r[11],status,tabName:r[13],editedBy:r[14],editedAt:r[15],approvedBy:r[16],approvedAt:r[17],emailStatus:r[18],originalItems:r[21]?JSON.parse(r[21]):null,assistants:r[22]?JSON.parse(r[22]):[],version};
 }
 function list_(book){
   const s=overview_(book);
+  syncResponsibilities_(book);
   return {rows:rows_(s).flatMap((r,i)=>{
     if(r[0]==='')return [];
     const project=readProject_(book,r);
@@ -105,6 +106,7 @@ function submit_(book,p){
   s.getRange(s.getLastRow(),1).setNumberFormat('@').setValue(id);
   s.getRange(s.getLastRow(),2).setNumberFormat('dd/MM/yyyy HH:mm:ss');
   linkProjectName_(book,s,s.getLastRow(),p.name,title);
+  syncResponsibilities_(book);
   let emailSent=false,emailWarning='';
   if(p.proposerEmail){try{sendPdf_(p,id,items,total,false);emailSent=true}catch(error){emailWarning=mailError_(error)}}
   else emailWarning='ไม่พบอีเมลผู้เสนอ';
@@ -148,6 +150,7 @@ function review_(book,q){
       q.approve?q.actor:'',q.approve?now:'',q.approve?'รอส่ง':'',baseline,email||'']]);
     SpreadsheetApp.flush();
   }
+  syncResponsibilities_(book);
   const latest=()=>readProject_(book,s.getRange(i+2,1,1,HEADERS.length).getValues()[0]);
   if(!q.approve)return {approved:false,project:latest()};
   if(row[18]==='ส่งแล้ว')return {approved:true,emailSent:true,project:latest()};
@@ -345,4 +348,49 @@ function previewProposalPdf(){
   const project=list_(book).rows[0];
   if(!project)throw Error('ไม่พบโครงการ');
   sendPdf_(project,project.id,project.items,project.total,false,true);
+}
+
+function syncResponsibilities_(book){
+  const title='ผู้รับผิดชอบโครงการ',summary=overview_(book);
+  let tab=book.getSheetByName(title);
+  if(!tab)tab=book.insertSheet(title,book.getNumSheets());
+  const headers=['รหัสโครงการ','ชื่อโครงการ','งบประมาณ (บาท)','ผู้รับผิดชอบหลัก','ผู้ร่วมรับผิดชอบ 1','ผู้ร่วมรับผิดชอบ 2','ผู้ร่วมรับผิดชอบ 3','ผู้ร่วมรับผิดชอบ 4','ระยะเวลาดำเนินงาน','สถานะ'];
+  const records=rows_(summary).filter(row=>row[0]!=='').sort((a,b)=>String(a[0]).localeCompare(String(b[0]),'en',{numeric:true}));
+  const values=[headers,...records.map(row=>{
+    const assistants=row[22]?JSON.parse(row[22]):[];
+    return [String(row[0]).padStart(2,'0'),row[2],Number(row[9]||0),row[7],...Array.from({length:4},(_,i)=>assistants[i]||''),row[6],row[12]==='อนุมัติแล้ว'?'อนุมัติแล้ว':'รออนุมัติ'];
+  })];
+  tab.getRange(1,1,values.length,10).setValues(values.map(row=>row.map(value=>typeof value==='string'&&value.startsWith('=')?"'"+value:value)));
+  if(tab.getLastRow()>values.length)tab.getRange(values.length+1,1,tab.getLastRow()-values.length,10).clearContent();
+  tab.setFrozenRows(1);tab.setFrozenColumns(2);
+  tab.getRange(1,1,1,10).setBackground('#f8e3d3').setFontWeight('bold');
+  tab.getRange(1,1,values.length,10).setWrap(true).setVerticalAlignment('top');
+  tab.setColumnWidth(1,95);tab.setColumnWidth(2,350);tab.setColumnWidth(3,145);
+  for(let col=4;col<=8;col++)tab.setColumnWidth(col,230);
+  tab.setColumnWidth(9,200);tab.setColumnWidth(10,130);
+  if(records.length){
+    tab.getRange(2,3,records.length,1).setNumberFormat('#,##0.00');
+    records.forEach((row,i)=>{
+      const projectTab=book.getSheetByName(row[13]);
+      if(projectTab)tab.getRange(i+2,2).setRichTextValue(SpreadsheetApp.newRichTextValue().setText(String(row[2])).setLinkUrl(book.getUrl()+'#gid='+projectTab.getSheetId()).build());
+    });
+  }
+  book.setActiveSheet(tab);book.moveActiveSheet(book.getNumSheets());
+}
+function responsibilities_(book,q){
+  const summary=overview_(book),records=rows_(summary),index=records.findIndex(row=>String(row[0]).padStart(2,'0')===q.id);
+  if(index<0)throw Error('ไม่พบโครงการ');
+  const row=records[index],current=row[22]||'[]';
+  if(current!==q.previous)throw Object.assign(Error('รายชื่อเปลี่ยนแล้ว กรุณาโหลดข้อมูลใหม่'),{status:409});
+  if(!Array.isArray(q.assistants)||q.assistants.length!==4)throw Error('ตรวจสอบรายชื่อผู้ร่วมรับผิดชอบ');
+  const names=q.assistants.filter(Boolean);
+  if(new Set(names).size!==names.length||names.includes(row[7]))throw Error('รายชื่อผู้รับผิดชอบซ้ำกัน');
+  summary.getRange(index+2,23).setValue(JSON.stringify(q.assistants));
+  summary.getRange(index+2,15,1,2).setValues([[q.actor,new Date().toISOString()]]);
+  syncResponsibilities_(book);SpreadsheetApp.flush();
+  return {assistants:q.assistants};
+}
+function setupResponsibilities(){
+  const book=SpreadsheetApp.openById(SHEET_ID);
+  syncResponsibilities_(book);
 }

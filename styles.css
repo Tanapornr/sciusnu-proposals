@@ -164,3 +164,5 @@
 .budget-metric-note{display:block;margin-top:5px;color:#93877b;font-size:.7rem;font-weight:400}
 
 #projectRows td:nth-child(6),#projectRows td:last-child .pill{white-space:nowrap}#projectRows td:last-child{min-width:120px}#projectRows .pill{display:inline-flex;align-items:center;justify-content:center;line-height:1.4}#dashboard table th:nth-child(6){white-space:nowrap}
+
+#responsibilityRows input{min-width:220px;font-size:.85rem;font-weight:400}#responsibilityRows td{vertical-align:top}#responsibilityRows td:nth-child(2){min-width:230px}#responsibilityRows td:nth-child(3){min-width:180px}#responsibilityStatus{margin-top:14px;color:#28774b}

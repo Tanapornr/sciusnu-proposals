@@ -138,6 +138,11 @@ module.exports = async (req, res) => {
     if (req.method === 'PATCH') {
       if (!isAdmin(req)) return reply(res, 401, { error: 'กรุณาเข้าสู่ระบบผู้ดูแล' });
       const body = req.body || {};
+      if(req.query.action==='responsibilities'){
+        const assistants=Array.isArray(body.assistants)?body.assistants.map(name=>text(name,200)):[];
+        if(assistants.length!==4||assistants.some(name=>name&&!proposers.some(person=>person.name===name)))return reply(res,400,{error:'กรุณาเลือกผู้ร่วมรับผิดชอบจากรายชื่อ'});
+        return reply(res,200,await bridge('responsibilities',{id:text(body.id,80),assistants,previous:text(body.previous,2000)||'[]',actor:text(process.env.ADMIN_DISPLAY_NAME,100)||'แอดมิน'}));
+      }
       const id = text(body.id, 80), version = text(body.version, 100);
       if (!id || !version) return reply(res, 400, { error: 'กรุณาเปิดรายละเอียดโครงการล่าสุด' });
       const approve = body.approve === true;

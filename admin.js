@@ -36,6 +36,7 @@ function showProjects(projects) {
     host.append(row);
   });
   $('#detail').classList.add('hidden');
+  renderResponsibilities(projects);
 }
 async function loadProjects() {
   try { showProjects((await api('/api/submissions')).rows); }
@@ -258,3 +259,44 @@ $('#logout').onclick = async () => {
 };
 
 loadProjects();
+
+let responsibilityPeople;
+async function renderResponsibilities(projects){
+  const host=$('#responsibilityRows');
+  host.replaceChildren();
+  try{
+    responsibilityPeople ||= await fetch('/proposers.json').then(response=>response.json());
+    projects.slice().sort((a,b)=>String(a.id).localeCompare(String(b.id),'th',{numeric:true})).forEach(project=>{
+      const row=document.createElement('tr');
+      row.innerHTML='<td>'+escapeHtml(project.id)+'</td><td>'+escapeHtml(project.name)+'</td><td>'+escapeHtml(project.proposer)+'</td>';
+      const inputs=[];
+      for(let index=0;index<4;index++){
+        const cell=document.createElement('td'),input=document.createElement('input'),list=document.createElement('datalist');
+        list.id='responsible-'+project.id+'-'+index;
+        input.setAttribute('list',list.id);input.setAttribute('aria-label','ผู้ร่วมรับผิดชอบ '+(index+1));input.placeholder='พิมพ์ชื่ออย่างน้อย 3 ตัวอักษร';input.autocomplete='off';input.value=project.assistants?.[index]||'';
+        input.oninput=()=>{
+          const query=input.value.trim().toLocaleLowerCase('th-TH');list.replaceChildren();
+          if(query.length<3)return;
+          responsibilityPeople.filter(person=>person.name.toLocaleLowerCase('th-TH').includes(query)).slice(0,10).forEach(person=>{
+            const option=document.createElement('option');option.value=person.name;list.append(option);
+          });
+        };
+        inputs.push(input);cell.append(input,list);row.append(cell);
+      }
+      const cell=document.createElement('td'),button=document.createElement('button');
+      button.textContent='บันทึก';button.type='button';
+      button.onclick=async()=>{
+        const assistants=inputs.map(input=>input.value.trim());
+        if(assistants.some(name=>name&&!responsibilityPeople.some(person=>person.name===name))){$('#responsibilityStatus').textContent='กรุณาเลือกชื่อจากรายการค้นหา';return;}
+        button.disabled=true;
+        try{
+          await api('/api/submissions?action=responsibilities','PATCH',{id:project.id,assistants,previous:JSON.stringify(project.assistants||[])});
+          project.assistants=assistants;
+          $('#responsibilityStatus').textContent='บันทึกผู้ร่วมรับผิดชอบโครงการ '+project.id+' เรียบร้อยแล้ว';
+        }catch(error){$('#responsibilityStatus').textContent=error.message}
+        finally{button.disabled=false}
+      };
+      cell.append(button);row.append(cell);host.append(row);
+    });
+  }catch(error){$('#responsibilityStatus').textContent='โหลดรายชื่อไม่สำเร็จ '+error.message}
+}
