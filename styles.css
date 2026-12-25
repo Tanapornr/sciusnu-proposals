@@ -106,3 +106,12 @@
 @media(max-width:650px){.admin-expense-form .admin-budget-row{grid-template-columns:28px minmax(0,1fr) 34px;padding:14px;gap:10px}.admin-expense-form td[data-total]{grid-column:2;grid-row:2;text-align:left;padding-top:0}.admin-expense-form .admin-remove{grid-column:3}.admin-expense-form .admin-calculation{grid-column:1/-1;grid-row:3}.admin-expense-form .expense-factor{min-width:110px}.admin-expense-form td:has([data-field="name"]) select{width:100%}}
 
 .allocation-note{display:block;font-weight:400;font-size:.76rem;color:#8c7b6b;margin-top:4px}
+
+.expense-comparison{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:24px;margin-top:20px;align-items:start}
+.expense-comparison>section,.expense-comparison>form{min-width:0}
+.expense-original{background:#faf9f7;padding:18px;border:1px solid #eee5dc;border-radius:12px}
+.expense-comparison h3{font-size:1rem;margin:0 0 16px}
+.expense-original table{font-size:.82rem}.expense-original td{vertical-align:top}
+.admin-expense-readonly td{vertical-align:top;padding:12px 10px}
+.admin-expense-readonly td:nth-child(2){min-width:180px}
+@media(max-width:1100px){.expense-comparison{grid-template-columns:1fr}}

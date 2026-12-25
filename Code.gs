@@ -1,5 +1,5 @@
 const SHEET_ID='1ivUPdP_ktsbN5tIJenM7MQ5gWtWfSJW7GFzwUjMMMI8',OVERVIEW='ภาพรวมโครงการ';
-const HEADERS=['รหัสโครงการ','วันที่ส่ง','ชื่อโครงการ','ประเภท','วัตถุประสงค์','กลุ่มเป้าหมาย','ระยะเวลาดำเนินงาน','ผู้เสนอโครงการ','การจัดโครงการ','งบประมาณรวม','รายละเอียดค่าใช้จ่าย JSON','หมายเหตุ','สถานะ','แท็บรายละเอียด','แก้ไขโดย','แก้ไขเมื่อ','อนุมัติโดย','อนุมัติเมื่อ','อีเมลแจ้งผล','ลายนิ้วมืองบตั้งต้น','อีเมลผู้เสนอ'];
+const HEADERS=['รหัสโครงการ','วันที่ส่ง','ชื่อโครงการ','ประเภท','วัตถุประสงค์','กลุ่มเป้าหมาย','ระยะเวลาดำเนินงาน','ผู้เสนอโครงการ','การจัดโครงการ','งบประมาณรวม','รายละเอียดค่าใช้จ่าย JSON','หมายเหตุ','สถานะ','แท็บรายละเอียด','แก้ไขโดย','แก้ไขเมื่อ','อนุมัติโดย','อนุมัติเมื่อ','อีเมลแจ้งผล','ลายนิ้วมืองบตั้งต้น','อีเมลผู้เสนอ','รายการที่เสนอเดิม JSON'];
 function json_(x){return ContentService.createTextOutput(JSON.stringify(x)).setMimeType(ContentService.MimeType.JSON)}
 function doPost(e){
   try{
@@ -53,7 +53,7 @@ function readProject_(book,r){
   const total=items.reduce((sum,it)=>sum+Number(it.total),0);
   const status=approved?'อนุมัติแล้ว':'รออนุมัติ';
   const version=budgetKey_(items)+'/'+status;
-  return {id:String(r[0]).padStart(2,'0'),submittedAt:r[1],name:r[2],type:r[3],objectives:r[4],target:r[5],period:r[6],proposer:r[7],department:r[8],total,items,notes:r[11],status,tabName:r[13],editedBy:r[14],editedAt:r[15],approvedBy:r[16],approvedAt:r[17],emailStatus:r[18],version};
+  return {id:String(r[0]).padStart(2,'0'),submittedAt:r[1],name:r[2],type:r[3],objectives:r[4],target:r[5],period:r[6],proposer:r[7],department:r[8],total,items,notes:r[11],status,tabName:r[13],editedBy:r[14],editedAt:r[15],approvedBy:r[16],approvedAt:r[17],emailStatus:r[18],originalItems:r[21]?JSON.parse(r[21]):null,version};
 }
 function list_(book){
   const s=overview_(book);
@@ -101,7 +101,7 @@ function submit_(book,p){
   if(!p||!p.name||!Array.isArray(p.items)||!p.items.length)throw Error('ข้อมูลโครงการไม่ครบ');
   const s=overview_(book),id=nextId_(s),items=p.items.map(it=>({name:String(it.name),activityName:String(it.activityName||''),factors:it.factors,total:amount_(it.total)}));
   const total=items.reduce((n,it)=>n+it.total,0),title=detail_(book,p,id,items);
-  s.appendRow([id,new Date(),p.name,p.type,p.objectives,p.target,p.period,p.proposer,p.department,total,JSON.stringify(items),p.notes||'','รออนุมัติ',title,'','','','','',budgetKey_(items),p.proposerEmail||'']);
+  s.appendRow([id,new Date(),p.name,p.type,p.objectives,p.target,p.period,p.proposer,p.department,total,JSON.stringify(items),p.notes||'','รออนุมัติ',title,'','','','','',budgetKey_(items),p.proposerEmail||'',JSON.stringify(items)]);
   s.getRange(s.getLastRow(),1).setNumberFormat('@').setValue(id);
   s.getRange(s.getLastRow(),2).setNumberFormat('dd/MM/yyyy HH:mm:ss');
   linkProjectName_(book,s,s.getLastRow(),p.name,title);
@@ -126,6 +126,7 @@ function review_(book,q){
   const now=new Date().toISOString(), total=items.reduce((sum,it)=>sum+it.total,0);
   const email=row[20]||(q.contacts||[]).find(person=>String(person.name).replace(/\s+/g,' ').trim()===String(project.proposer).replace(/\s+/g,' ').trim())?.email;
   if(!approved){
+    if(!row[21])s.getRange(i+2,22).setValue(JSON.stringify(project.items));
     if(edited){
       const tab=book.getSheetByName(project.tabName);
       if(!tab)throw Error('ไม่พบแท็บรายละเอียดโครงการ');
@@ -228,11 +229,17 @@ function sendProjectMail_(p,id,total,message,pdf,subject){
   if(pdf)options.attachments=[pdf];
   options.htmlBody=html.replace('<h2 style=', '<p style="margin:0 0 16px;line-height:1.8">เรียน '+esc(p.proposer)+'</p><h2 style=');
   MailApp.sendEmail(options);
-  const executiveGreeting='เรียน ผู้อำนวยการโครงการ วมว. และรองผู้อำนวยการโครงการ วมว. ทั้งสองท่าน';
-  MailApp.sendEmail({...options,
-    to:'thiraneek@nu.ac.th,thanongsakno@nu.ac.th,pitakpo@nu.ac.th',
-    body:executiveGreeting+'\n\n'+options.body,
-    htmlBody:html.replace('<h2 style=', '<p style="margin:0 0 16px;line-height:1.8">'+executiveGreeting+'</p><h2 style=')
+  const executives=[
+    {email:'thiraneek@nu.ac.th',title:'ผู้อำนวยการโครงการ วมว.'},
+    {email:'thanongsakno@nu.ac.th',title:'รองผู้อำนวยการโครงการ วมว.'},
+    {email:'pitakpo@nu.ac.th',title:'รองผู้อำนวยการโครงการ วมว.'}
+  ];
+  executives.forEach(person=>{
+    const greeting='เรียน '+person.title;
+    MailApp.sendEmail({...options,to:person.email,
+      body:greeting+'\n\n'+options.body,
+      htmlBody:html.replace('<h2 style=', '<p style="margin:0 0 16px;line-height:1.8">'+greeting+'</p><h2 style=')
+    });
   });
 }
 

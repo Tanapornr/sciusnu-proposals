@@ -46,10 +46,11 @@ const dateTime = value => new Intl.DateTimeFormat('th-TH', {
   dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Bangkok'
 }).format(new Date(value));
 
-function showDetail(project) {
+function showDetail(project, editing = false) {
   const detail = $('#detail');
   const approved = project.status === 'อนุมัติแล้ว';
-  const editable = !approved && Boolean(project.version);
+  const canEdit = !approved && Boolean(project.version);
+  const editable = canEdit && editing;
   const multi = project.department === 'โครงการจัดหลายกิจกรรม' || project.items.some(item => item.activityName);
   const draft = structuredClone(project.items);
   draft.forEach(item => {
@@ -71,7 +72,7 @@ function showDetail(project) {
     + history('แก้ไขล่าสุดโดย', project.editedBy, project.editedAt) + history('อนุมัติโดย', project.approvedBy, project.approvedAt)
     + '<div class="project-info-grid">' + [['วัตถุประสงค์', project.objectives], ['กลุ่มเป้าหมาย', project.target], ['ระยะเวลาดำเนินงาน', project.period], ['การจัดโครงการ', project.department]].map(([label,value]) =>
       '<div class="project-info-block"><span class="project-info-label">' + label + '</span><div class="detail-copy">' + escapeHtml(value) + '</div></div>').join('') + '</div>'
-    + '<h2 class="expense-section-title">รายละเอียดค่าใช้จ่าย · รหัส ' + escapeHtml(project.id) + '</h2><form id="expenseForm" class="admin-expense-form"><div class="admin-expense-heading"><table><thead><tr><th>ลำดับ</th>'
+    + '<h2 class="expense-section-title">รายละเอียดค่าใช้จ่าย · รหัส ' + escapeHtml(project.id) + '</h2><form id="expenseForm" class="' + (editable ? 'admin-expense-form' : 'admin-expense-readonly') + '"><div class="admin-expense-heading"><table><thead><tr><th>ลำดับ</th>'
     + (multi ? '<th>กิจกรรม</th>' : '') + '<th>รายการ</th><th>วิธีคำนวณ</th><th class="right">จำนวนเงิน</th>' + (editable ? '<th></th>' : '')
     + '</tr></thead><tbody id="expenses"></tbody></table></div><div id="expenseTotals"></div><p>หมายเหตุ ' + escapeHtml(project.notes || '-')
     + '</p><div class="row-actions">'
@@ -79,7 +80,26 @@ function showDetail(project) {
     + (approved && project.emailStatus && project.emailStatus !== 'ส่งแล้ว' ? '<button type="submit" id="retryNotice">ส่งอีเมลแจ้งผลอีกครั้ง</button>' : '')
     + '</div><p id="detailStatus" class="status" role="status"></p></form>';
   const form = $('#expenseForm');
-  const disabled = !editable && !approved;
+  if (canEdit && !editing) {
+    const button = document.createElement('button');
+    button.type = 'button'; button.textContent = 'ปรับแก้ไข';
+    button.onclick = () => showDetail(project, true);
+    form.before(button);
+  }
+  if (editable) {
+    const original = project.originalItems || project.items;
+    const comparison = document.createElement('section');
+    comparison.className = 'expense-original';
+    comparison.innerHTML = '<h3>รายการที่เสนอเดิม</h3><div class="table-wrap"><table><thead><tr><th>รายการ</th><th>วิธีคำนวณ</th><th>จำนวนเงิน</th></tr></thead><tbody>' + original.map(item => '<tr><td>'+escapeHtml(item.name)+'</td><td>'+item.factors.map(f=>escapeHtml(f.quantity+' '+f.unit)).join(' × ')+'</td><td class="right">'+money(item.total)+'</td></tr>').join('')+'</tbody></table></div><p>รวม '+money(original.reduce((sum,item)=>sum+Number(item.total),0))+'</p>';
+    const wrapper = document.createElement('div');
+    wrapper.className = 'expense-comparison';
+    form.before(wrapper);
+    wrapper.append(comparison, form);
+    const heading = document.createElement('h3');
+    heading.textContent = 'รายการล่าสุด · แก้ไขในการประชุม';
+    form.prepend(heading);
+  }
+  const disabled = !canEdit && !approved;
   if (disabled) $('#detailStatus').textContent = 'ระบบอนุมัติยังเชื่อมต่อไม่ได้';
 
   const subtotal = item => item.factors.reduce((value, factor) => value * Number(factor.quantity), 1);
