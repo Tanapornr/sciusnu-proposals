@@ -1,5 +1,6 @@
 const categories = {
   speaker: { title: 'ค่าวิทยากร', quantity: 'จำนวนคน', time: 'จำนวนชั่วโมง', minutes: true, rate: 'อัตรา (บาท/คน/ชั่วโมง)', unit: 'คน', timeUnit: 'ชั่วโมง' },
+  speakerMeal: { title: 'ค่าเลี้ยงวิทยากร', quantity: 'จำนวนคน', rate: 'อัตรา (บาท/คน)', unit: 'คน', defaultRate: 300 },
   speakerTravel: { title: 'ค่าเดินทางวิทยากร', quantity: 'ระยะทาง (กิโลเมตร)', rate: 'อัตรา (บาท/กิโลเมตร)', unit: 'กิโลเมตร' },
   meeting: { title: 'ค่าเบี้ยประชุม', quantity: 'จำนวนคน', time: 'จำนวนครั้ง', rate: 'อัตรา (บาท/คน/ครั้ง)', unit: 'คน', timeUnit: 'ครั้ง' },
   allowance: { title: 'ค่าเบี้ยเลี้ยง', quantity: 'จำนวนคน', time: 'จำนวนวัน', rate: 'อัตรา (บาท/คน/วัน)', unit: 'คน', timeUnit: 'วัน', defaultRate: 240 },

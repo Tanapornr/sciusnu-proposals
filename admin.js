@@ -66,7 +66,7 @@ function showDetail(project, editing = false) {
     if (type.quantity) factors.push({ quantity: '', unit: type.unit });
     if (type.time) factors.push({ quantity: '', unit: type.timeUnit });
     if (type.days) factors.push({ quantity: '', unit: 'วัน' });
-    factors.push({ quantity: ['allowance','overtime'].includes(key) ? type.defaultRate : '', unit: type.rate.replace('อัตรา (', '').replace('จำนวนเงิน (', '').replace(')', '') });
+    factors.push({ quantity: type.defaultRate ?? '', unit: type.rate.replace('อัตรา (', '').replace('จำนวนเงิน (', '').replace(')', '') });
     return factors;
   };
   let dirty = false;
