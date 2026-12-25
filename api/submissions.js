@@ -112,6 +112,7 @@ async function createProjectTab(title, proposal, id) {
 }
 
 module.exports = async (req, res) => {
+  res.setHeader('Cache-Control', 'private, no-store, max-age=0');
   try {
     if (req.method === 'POST' && req.query.action === 'login') {
       if (!process.env.ADMIN_PASSWORD) return reply(res, 503, { error: 'ยังไม่ได้ตั้งรหัสผู้ดูแล' });

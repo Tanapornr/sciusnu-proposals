@@ -3,7 +3,7 @@ const money = (number) => new Intl.NumberFormat('th-TH', { minimumFractionDigits
 const escapeHtml = (value) => String(value ?? '').replace(/[&<>"']/g, (character) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[character]);
 
 async function api(url, method = 'GET', body) {
-  const response = await fetch(url, { method, headers: { 'Content-Type': 'application/json' }, body: body ? JSON.stringify(body) : undefined });
+  const response = await fetch(url, { cache: 'no-store', method, headers: { 'Content-Type': 'application/json' }, body: body ? JSON.stringify(body) : undefined });
   const data = await response.json();
   if (!response.ok) throw Error(data.error || 'เกิดข้อผิดพลาด');
   return data;
@@ -206,7 +206,7 @@ function showDetail(project, editing = false) {
   detail.scrollIntoView({ behavior: 'smooth' });
 }
 $('#login').onclick = async () => {
-  try { await api('/api/submissions?action=login', 'POST', { password: $('#password').value }); $('#password').value = ''; $('#loginStatus').textContent = ''; await loadProjects(); }
+  try { await resetAdminSession; await api('/api/submissions?action=login', 'POST', { password: $('#password').value }); $('#password').value = ''; $('#loginStatus').textContent = ''; await loadProjects(); }
   catch (error) { $('#loginStatus').textContent = error.message; }
 };
 $('#logout').onclick = async () => {
@@ -215,4 +215,13 @@ $('#logout').onclick = async () => {
   $('#loginBox').classList.remove('hidden');
 };
 
-loadProjects();
+const resetAdminSession = api('/api/submissions?action=logout', 'POST');
+$('#login').disabled = true;
+resetAdminSession.then(() => {
+  $('#login').disabled = false;
+}).catch(error => {
+  $('#loginStatus').textContent = 'เริ่มต้นหน้าเข้าสู่ระบบไม่สำเร็จ กรุณารีเฟรชหน้า · ' + error.message;
+});
+window.addEventListener('pageshow', event => {
+  if (event.persisted) window.location.reload();
+});
