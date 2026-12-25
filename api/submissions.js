@@ -14,7 +14,7 @@ function isAdmin(req) {
   const raw = cookie(req, 'sciusnu_admin');
   if (!raw) return false;
   const [expiry, signature] = raw.split('.');
-  if (!/^\d+$/.test(expiry) || Number(expiry) < Date.now()) return false;
+  if (!/^\d+$/.test(expiry) || Number(expiry) < Date.now() || Number(expiry) > Date.now() + 3 * 60 * 60 * 1000) return false;
   const expected = crypto.createHmac('sha256', secret).update(expiry).digest('hex');
   return same(signature, expected);
 }
@@ -117,9 +117,9 @@ module.exports = async (req, res) => {
     if (req.method === 'POST' && req.query.action === 'login') {
       if (!process.env.ADMIN_PASSWORD) return reply(res, 503, { error: 'ยังไม่ได้ตั้งรหัสผู้ดูแล' });
       if (!same(req.body?.password, process.env.ADMIN_PASSWORD)) return reply(res, 401, { error: 'รหัสผ่านไม่ถูกต้อง' });
-      const expiry = String(Date.now() + 8 * 60 * 60 * 1000);
+      const expiry = String(Date.now() + 3 * 60 * 60 * 1000);
       const signature = crypto.createHmac('sha256', process.env.ADMIN_PASSWORD).update(expiry).digest('hex');
-      res.setHeader('Set-Cookie', `sciusnu_admin=${expiry}.${signature}; HttpOnly; Secure; SameSite=Strict; Path=/; Max-Age=28800`);
+      res.setHeader('Set-Cookie', `sciusnu_admin=${expiry}.${signature}; HttpOnly; Secure; SameSite=Strict; Path=/; Max-Age=10800`);
       return reply(res, 200, { ok: true });
     }
     if (req.method === 'POST' && req.query.action === 'logout') {
