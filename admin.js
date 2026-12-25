@@ -90,7 +90,7 @@ function showDetail(project, editing = false) {
     const original = project.originalItems || project.items;
     const comparison = document.createElement('section');
     comparison.className = 'expense-original';
-    comparison.innerHTML = '<h3>รายการที่เสนอเดิม</h3><div class="table-wrap"><table><thead><tr><th>รายการ</th><th>วิธีคำนวณ</th><th>จำนวนเงิน</th></tr></thead><tbody>' + original.map(item => '<tr><td>'+escapeHtml(item.name)+'</td><td>'+item.factors.map(f=>escapeHtml(f.quantity+' '+f.unit)).join(' × ')+'</td><td class="right">'+money(item.total)+'</td></tr>').join('')+'</tbody></table></div><p>รวม '+money(original.reduce((sum,item)=>sum+Number(item.total),0))+'</p>';
+    comparison.innerHTML = '<h3>'+(project.originalItems?'รายการที่เสนอเดิม':'ข้อมูลก่อนเริ่มแก้ไข')+'</h3><div class="table-wrap"><table><thead><tr><th>รายการ</th><th>วิธีคำนวณ</th><th>จำนวนเงิน</th></tr></thead><tbody>' + original.map(item => '<tr><td>'+escapeHtml(item.name)+'</td><td>'+item.factors.map(f=>escapeHtml(f.quantity+' '+f.unit)).join(' × ')+'</td><td class="right">'+money(item.total)+'</td></tr>').join('')+'</tbody></table></div><p>รวม '+money(original.reduce((sum,item)=>sum+Number(item.total),0))+'</p>';
     const wrapper = document.createElement('div');
     wrapper.className = 'expense-comparison';
     form.before(wrapper);
