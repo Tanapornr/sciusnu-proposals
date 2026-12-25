@@ -139,6 +139,7 @@ function validateActivities() {
 }
 function payload() {
   const data = Object.fromEntries(new FormData($('#form')));
+  $('#form').querySelectorAll('input[name][data-numeric-value]').forEach(input => { data[input.name] = input.dataset.numericValue; });
   data.department = multi() ? 'โครงการจัดหลายกิจกรรม' : 'โครงการจัดครั้งเดียว';
   const targets = [['นักเรียน', data.targetStudents], ['อาจารย์คณะ', data.targetFaculty], ['คุณครูโรงเรียน', data.targetTeachers], ['บุคลากรสายสนับสนุน', data.targetStaff], [data.targetOtherLabel?.trim() || 'อื่น ๆ', data.targetOtherCount]];
   data.target = targets.filter(([, count]) => Number(count) > 0).map(([name, count]) => `${name} ${Number(count)} คน`).join(', ');
