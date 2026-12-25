@@ -144,3 +144,19 @@
 #detail .project-grand-total>strong{font-size:1.15rem;line-height:1.35}
 .project-grand-total>small{font-size:.7rem}
 @media(max-width:650px){.project-grand-total{width:fit-content;padding:9px 12px}#detail .project-grand-total>strong{font-size:1.1rem}}
+
+@media print{
+.print-view{font-family:Sarabun,'TH SarabunPSK',Tahoma,sans-serif}
+.print-group{break-inside:auto}
+.print-group table{border-collapse:collapse;table-layout:fixed}
+.print-group th,.print-group td{font-size:16pt;font-weight:400;padding:2.4mm 1.5mm;line-height:1.45;border:0;border-bottom:1px solid #e8dfd7;overflow-wrap:anywhere}
+.print-group th{background:#faf3ed;font-weight:700;print-color-adjust:exact}
+.print-group th:first-child{width:9mm}
+.print-group th:nth-child(2){width:45%}
+.print-group th:nth-child(3){width:29%}
+.print-group th:last-child{width:25mm}
+.print-group tr{break-inside:avoid}
+.print-group thead{display:table-header-group}
+.print-group .subtotal td{font-weight:600;background:#fff}
+.print-group th:last-child,.print-group td:last-child{text-align:right}
+}

@@ -25,7 +25,7 @@ function title_(book,name,id){
   const title=String(id).padStart(2,'0')+' - '+base;
   return title.slice(0,100);
 }
-function calc_(item){return(item.factors||[]).map(f=>f.quantity+' '+f.unit).join(' × ')}
+function calc_(item){return(item.factors||[]).map(f=>Number(f.quantity).toLocaleString('th-TH',{maximumFractionDigits:10})+' '+f.unit).join(' × ')}
 function budgetKey_(items){
   const data=items.map(it=>[it.name,it.activityName||'',it.factors.map(f=>[Number(f.quantity),f.unit]),Number(it.total)]);
   return Utilities.base64EncodeWebSafe(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256,JSON.stringify(data)));
@@ -165,12 +165,12 @@ function mailError_(error){
 function authorizeProject(){
   ScriptApp.requireAllScopes(ScriptApp.AuthMode.FULL);
 }
-function sendPdf_(p,id,items,total,approved){
+function sendPdf_(p,id,items,total,approved,preview){
   const doc=DocumentApp.create('แบบเสนอโครงการ '+id+' '+p.name);
   try{
   const body=doc.getBody();body.clear();
   body.setPageWidth(595.28).setPageHeight(841.89).setMarginTop(26).setMarginBottom(26).setMarginLeft(28).setMarginRight(28);
-  body.setAttributes({[DocumentApp.Attribute.FONT_FAMILY]:'TH SarabunPSK',[DocumentApp.Attribute.FONT_SIZE]:16,[DocumentApp.Attribute.FOREGROUND_COLOR]:'#000000'});
+  body.setAttributes({[DocumentApp.Attribute.FONT_FAMILY]:'Sarabun',[DocumentApp.Attribute.FONT_SIZE]:16,[DocumentApp.Attribute.FOREGROUND_COLOR]:'#000000',[DocumentApp.Attribute.BOLD]:false});
   const heading=body.appendTable([['','แบบเสนอโครงการ วมว.\nSCIUS NU · ศูนย์มหาวิทยาลัยนเรศวร']]).setBorderWidth(0);
   heading.setColumnWidth(0,160).setColumnWidth(1,375);
   heading.getCell(0,0).setBackgroundColor('#302b28');
@@ -190,11 +190,23 @@ function sendPdf_(p,id,items,total,approved){
   groups.forEach((group,index)=>{
     if(group.name)body.appendParagraph('กิจกรรมที่ '+(index+1)+' '+group.name).setBold(true).setFontSize(18);
     const rows=[['ลำดับ','รายการ','วิธีคำนวณ','จำนวนเงิน (บาท)']];
-    group.items.forEach((item,i)=>rows.push([String(i+1),item.name,calc_(item),moneyPdf_(item.total)]));
+    group.items.forEach((item,i)=>rows.push([String(i+1),readableExpense_(item.name),calc_(item),moneyPdf_(item.total)]));
     rows.push(['','รวม'+(group.name?'กิจกรรมนี้':'ค่าใช้จ่าย')+'\nถัวเฉลี่ยทุกรายการ','',moneyPdf_(group.items.reduce((sum,it)=>sum+it.total,0))]);
-    const table=body.appendTable(rows).setBorderColor('#dddddd').setBorderWidth(0.5);
-    [32,185,208,110].forEach((width,i)=>table.setColumnWidth(i,width));
-    table.editAsText().setFontSize(16).setForegroundColor('#000000');
+    const table=body.appendTable(rows).setBorderColor('#e8dfd7').setBorderWidth(0.3);
+    [38,240,157,100].forEach((width,i)=>table.setColumnWidth(i,width));
+    table.editAsText().setFontFamily('Sarabun').setFontSize(16).setForegroundColor('#000000').setBold(false);
+    for(let row=0;row<table.getNumRows();row++){
+      for(let col=0;col<4;col++){
+        const cell=table.getCell(row,col);
+        cell.setPaddingTop(5).setPaddingBottom(5).setPaddingLeft(5).setPaddingRight(5);
+        if(row===0)cell.setBackgroundColor('#faf3ed');
+        for(let n=0;n<cell.getNumChildren();n++){
+          const paragraph=cell.getChild(n).asParagraph();
+          paragraph.setSpacingBefore(0).setSpacingAfter(0).setLineSpacing(1.05);
+          if(col===3)paragraph.setAlignment(DocumentApp.HorizontalAlignment.RIGHT);
+        }
+      }
+    }
     table.getRow(0).editAsText().setBold(true);
     table.getRow(table.getNumRows()-1).editAsText().setBold(true);
 
@@ -205,8 +217,24 @@ function sendPdf_(p,id,items,total,approved){
   grand.getCell(0,0).getChild(0).asParagraph().setBold(true).setFontSize(18);
   grand.getCell(0,1).getChild(0).asParagraph().setBold(true).setFontSize(18).setAlignment(DocumentApp.HorizontalAlignment.RIGHT);
   body.appendParagraph('หมายเหตุ '+(p.notes||'-')).setFontSize(16);
+  for(let i=0;i<body.getNumChildren();i++){
+    const child=body.getChild(i);
+    if(child.getType()===DocumentApp.ElementType.PARAGRAPH){
+      const paragraph=child.asParagraph();
+      paragraph.setSpacingBefore(0).setSpacingAfter(4).setLineSpacing(1.05);
+      if(!paragraph.getText().trim())paragraph.setFontSize(1).setSpacingAfter(0);
+    }
+  }
+  for(let row=0;row<meta.getNumRows();row++){
+    for(let col=0;col<2;col++){
+      const cell=meta.getCell(row,col);
+      cell.setPaddingTop(3).setPaddingBottom(3);
+      for(let n=0;n<cell.getNumChildren();n++)cell.getChild(n).asParagraph().setSpacingBefore(0).setSpacingAfter(0).setLineSpacing(1.05).setBold(false);
+    }
+  }
   doc.saveAndClose();
   const pdf=doc.getAs('application/pdf').setName('แบบเสนอโครงการ-'+id+'.pdf');
+  if(preview){const file=DriveApp.createFile(pdf);console.log(file.getUrl());return file.getUrl()}
   const subject=approved?'อนุมัติและปรับงบประมาณโครงการ วมว. เลขที่ '+id:'เสนอโครงการ วมว. เลขที่ '+id;
   const message=approved?'โครงการ '+p.name+' ได้รับการอนุมัติและปรับงบประมาณเรียบร้อยแล้ว แนบเอกสาร PDF ฉบับปรับปรุงมาด้วย':'ขอเสนอโครงการ '+p.name;
   sendProjectMail_(p,id,total,message,pdf,subject);
@@ -298,4 +326,14 @@ function fixSubmissionTimes(){
     }
     SpreadsheetApp.flush();
   }finally{lock.releaseLock()}
+}
+
+function readableExpense_(name){
+  return String(name).replace(/\s+(ช่วงที่ \d+)/g,'\n$1').replace(/\b\d{4,}(?:\.\d+)?\b/g,n=>Number(n).toLocaleString('th-TH',{maximumFractionDigits:10}));
+}
+function previewProposalPdf(){
+  const book=SpreadsheetApp.openById(SHEET_ID);
+  const project=list_(book).rows[0];
+  if(!project)throw Error('ไม่พบโครงการ');
+  sendPdf_(project,project.id,project.items,project.total,false,true);
 }
