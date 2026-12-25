@@ -22,3 +22,25 @@ function expenseType(item) {
   if(item.category !== 'allowance' || item.billingUnit !== 'meal') return categories[item.category];
   return {...categories[item.category], time:'จำนวนมื้อ', timeUnit:'มื้อ', days:false, rate:'อัตรา (บาท/คน/มื้อ)', defaultRate:80};
 }
+
+document.addEventListener('focusout', event => {
+  const input = event.target;
+  if(input.tagName !== 'INPUT' || input.type !== 'number' || input.value === '' || !input.validity.valid) return;
+  input.dataset.numericValue = input.value;
+  input.type = 'text';
+  input.value = new Intl.NumberFormat('th-TH', {maximumFractionDigits:10}).format(Number(input.dataset.numericValue));
+});
+document.addEventListener('focusin', event => {
+  const input = event.target;
+  if(input.dataset?.numericValue === undefined) return;
+  input.value = input.dataset.numericValue;
+  input.type = 'number';
+  delete input.dataset.numericValue;
+});
+document.addEventListener('submit', event => {
+  event.target.querySelectorAll('input[data-numeric-value]').forEach(input => {
+    input.value = input.dataset.numericValue;
+    input.type = 'number';
+    delete input.dataset.numericValue;
+  });
+}, true);

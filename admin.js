@@ -2,6 +2,9 @@ const $ = (selector) => document.querySelector(selector);
 const money = (number) => new Intl.NumberFormat('th-TH', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(number || 0) + ' บาท';
 const escapeHtml = (value) => String(value ?? '').replace(/[&<>"']/g, (character) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[character]);
 
+const numberText = value => new Intl.NumberFormat('th-TH', { maximumFractionDigits: 10 }).format(Number(value) || 0);
+const amountText = value => new Intl.NumberFormat('th-TH', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(Number(value) || 0);
+const expenseName = value => escapeHtml(value).replace(/\r?\n/g, '<br>').replace(/([^>])\s+(ช่วงที่ \d+)/g, '$1<br>$2').replace(/\b\d{4,}(?:\.\d+)?\b/g, value => numberText(value));
 async function api(url, method = 'GET', body) {
   const response = await fetch(url, { cache: 'no-store', method, headers: { 'Content-Type': 'application/json' }, body: body ? JSON.stringify(body) : undefined });
   const data = await response.json();
@@ -74,7 +77,7 @@ function showDetail(project, editing = false) {
     + '<div class="project-info-grid">' + [['วัตถุประสงค์', project.objectives], ['กลุ่มเป้าหมาย', project.target], ['ระยะเวลาดำเนินงาน', project.period], ['การจัดโครงการ', project.department]].map(([label,value]) =>
       '<div class="project-info-block"><span class="project-info-label">' + label + '</span><div class="detail-copy">' + escapeHtml(value) + '</div></div>').join('') + '</div>'
     + '<h2 class="expense-section-title">รายละเอียดค่าใช้จ่าย · รหัส ' + escapeHtml(project.id) + '</h2><form id="expenseForm" class="' + (editable ? 'admin-expense-form' : 'admin-expense-readonly') + '"><div class="admin-expense-heading"><table><thead><tr><th>ลำดับ</th>'
-    + (multi ? '<th>กิจกรรม</th>' : '') + '<th>รายการ</th><th>วิธีคำนวณ</th><th class="right">จำนวนเงิน</th>' + (editable ? '<th></th>' : '')
+    + (multi ? '<th>กิจกรรม</th>' : '') + '<th>รายการ</th><th>วิธีคำนวณ</th><th class="right">จำนวนเงิน (บาท)</th>' + (editable ? '<th></th>' : '')
     + '</tr></thead><tbody id="expenses"></tbody></table></div><div id="expenseTotals"></div><p>หมายเหตุ ' + escapeHtml(project.notes || '-')
     + '</p><div class="row-actions">'
     + (editable ? '<button type="button" class="secondary" id="addExpense">เพิ่มรายการ</button><button type="submit" class="secondary" id="saveBudget">บันทึกงบ</button><button type="submit" id="approveBudget">บันทึกและอนุมัติ</button>' : '')
@@ -91,13 +94,13 @@ function showDetail(project, editing = false) {
     const original = project.originalItems || project.items;
     const comparison = document.createElement('section');
     comparison.className = 'expense-original';
-    comparison.innerHTML = '<h3>'+(project.originalItems?'รายการที่เสนอเดิม':'ข้อมูลก่อนเริ่มแก้ไข')+'</h3><div class="table-wrap"><table><thead><tr><th>รายการ</th><th>วิธีคำนวณ</th><th>จำนวนเงิน</th></tr></thead><tbody>' + original.map(item => '<tr><td>'+escapeHtml(item.name)+'</td><td>'+item.factors.map(f=>escapeHtml(f.quantity+' '+f.unit)).join(' × ')+'</td><td class="right">'+money(item.total)+'</td></tr>').join('')+'</tbody></table></div><p>รวม '+money(original.reduce((sum,item)=>sum+Number(item.total),0))+'</p>';
+    comparison.innerHTML = '<h3>'+(project.originalItems?'รายการที่เสนอเดิม':'ข้อมูลก่อนเริ่มแก้ไข')+'</h3><div class="table-wrap"><table><thead><tr><th>รายการ</th><th>วิธีคำนวณ</th><th>จำนวนเงิน (บาท)</th></tr></thead><tbody>' + original.map(item => '<tr><td>'+expenseName(item.name)+'</td><td>'+item.factors.map(f=>escapeHtml(numberText(f.quantity)+' '+f.unit)).join(' × ')+'</td><td class="right">'+amountText(item.total)+'</td></tr>').join('')+'</tbody></table></div><p>รวม '+money(original.reduce((sum,item)=>sum+Number(item.total),0))+'</p>';
     const wrapper = document.createElement('div');
     wrapper.className = 'expense-comparison';
     form.before(wrapper);
     wrapper.append(comparison, form);
     const heading = document.createElement('h3');
-    heading.textContent = 'รายการล่าสุด · แก้ไขในการประชุม';
+    heading.textContent = 'รายการล่าสุด';
     form.prepend(heading);
   }
   const disabled = !canEdit && !approved;
@@ -109,7 +112,7 @@ function showDetail(project, editing = false) {
     const groups = new Map();
     draft.forEach((item, index) => {
       const total = subtotal(item);
-      form.querySelector('[data-total="' + index + '"]').textContent = money(total);
+      form.querySelector('[data-total="' + index + '"]').textContent = amountText(total);
       if (item.activityName) groups.set(item.activityName, (groups.get(item.activityName) || 0) + total);
     });
     $('#expenseTotals').innerHTML = [...groups].map(([name, total]) => '<p>' + escapeHtml(name) + ' · ' + money(total) + '</p>').join('')
@@ -120,13 +123,13 @@ function showDetail(project, editing = false) {
       const billing = editable && item.category === 'allowance' ? '<label>หน่วยคำนวณ<select data-billing><option value="day" '+(item.billingUnit!=='meal'?'selected':'')+'>วัน</option><option value="meal" '+(item.billingUnit==='meal'?'selected':'')+'>มื้อ</option></select></label>' : '';
       const names = [['activityName', 'ชื่อกิจกรรม', 150], ['name', 'ชื่อรายการค่าใช้จ่าย', 300]];
       const nameCells = names.filter(([field]) => field !== 'activityName' || multi).map(([field, label, max]) =>
-        '<td>' + (editable ? (field === 'name' ? '<select aria-label="ประเภทรายการ" data-category><option value="">เลือกประเภทค่าใช้จ่าย</option>' + Object.entries(categories).map(([key,type]) => '<option value="'+key+'" '+(item.category===key?'selected':'')+'>'+escapeHtml(type.title)+'</option>').join('')+'</select>' : '') + input(label, field, item[field], 'required maxlength="' + max + '"') : escapeHtml(item[field])) + '</td>').join('');
+        '<td>' + (editable ? (field === 'name' ? '<select aria-label="ประเภทรายการ" data-category><option value="">เลือกประเภทค่าใช้จ่าย</option>' + Object.entries(categories).map(([key,type]) => '<option value="'+key+'" '+(item.category===key?'selected':'')+'>'+escapeHtml(type.title)+'</option>').join('')+'</select>' : '') + input(label, field, item[field], 'required maxlength="' + max + '"') : (field === 'name' ? expenseName(item[field]) : escapeHtml(item[field]))) + '</td>').join('');
       const factors = editable ? item.factors.map((factor, position) =>
         factor.unit === 'ชั่วโมง' && categories[item.category]?.minutes ?
         '<div class="expense-factor" data-factor="'+position+'"><label>ชั่วโมง'+input('จำนวนชั่วโมง','wholeHours',Math.floor(Number(factor.quantity)||0),'type="number" required min="0" step="1"')+'</label><label>นาที<select data-field="halfMinutes" aria-label="นาที"><option value="0" '+(Number(factor.quantity)%1===0?'selected':'')+'>0 นาที</option><option value="30" '+(Number(factor.quantity)%1===0.5?'selected':'')+'>30 นาที</option></select></label></div>' :
         '<label class="expense-factor" data-factor="' + position + '"><span>' + escapeHtml(factor.unit) + '</span>' +
         input('จำนวน '+factor.unit, 'quantity', factor.quantity, 'type="number" required min="0" step="any"') + '</label>').join('')
-        : item.factors.map(factor => escapeHtml(factor.quantity + ' ' + factor.unit)).join(' × ');
+        : item.factors.map(factor => escapeHtml(numberText(factor.quantity) + ' ' + factor.unit)).join(' × ');
       return '<tr class="admin-budget-row" data-row="' + index + '"><td class="admin-row-number">' + (index + 1) + '</td>' + nameCells + '<td class="admin-calculation">' + billing + factors
         + '</td><td class="right" data-total="' + index + '"></td>'
         + (editable ? '<td class="admin-remove"><button type="button" class="danger" data-action="removeItem" aria-label="ลบรายการ">×</button></td>' : '') + '</tr>';

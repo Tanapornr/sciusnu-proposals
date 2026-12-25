@@ -1,5 +1,6 @@
 const $ = (selector) => document.querySelector(selector);
 const money = (n) => new Intl.NumberFormat('th-TH', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(Number(n) || 0) + ' บาท';
+const quantityText = value => new Intl.NumberFormat('th-TH', { maximumFractionDigits: 10 }).format(Number(value) || 0);
 const safe = (v) => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 
 const newItem = () => ({ category: 'speaker', detail: 'ค่าวิทยากร', quantity: '', times: '', days: '', minutes: '', price: '' });
@@ -39,13 +40,13 @@ function factors(item) {
 }
 function factorText(item) {
   const type = expenseType(item);
-  if (type.route) return [item, ...(item.returnTrip ? [item.returnTrip] : []), ...(item.extraTrips || [])].map((leg, index) => 'ช่วงที่ '+(index+1)+' '+(leg.quantity || 0)+' คน × '+(leg.price || 0)+' บาท').join(' + ');
+  if (type.route) return [item, ...(item.returnTrip ? [item.returnTrip] : []), ...(item.extraTrips || [])].map((leg, index) => 'ช่วงที่ '+(index+1)+' '+quantityText(leg.quantity)+' คน × '+quantityText(leg.price)+' บาท').join(' + ');
   if (!type.quantity && !type.time) return 'จำนวนเงิน';
   const values = [];
-  if (type.quantity) values.push(`${item.quantity || 0} ${type.unit}`);
+  if (type.quantity) values.push(`${quantityText(item.quantity)} ${type.unit}`);
   if (type.time) values.push(`${type.minutes ? (Number(item.times || 0) + Number(item.minutes || 0) / 60) : item.times || 0} ${type.timeUnit}`);
   if (type.days) values.push(`${item.days || 0} วัน`);
-  values.push(`${item.price || 0} บาท`);
+  values.push(`${quantityText(item.price)} บาท`);
   return values.join(' × ');
 }
 function field(label, cls, value, step = 'any') { return `<label>${label}<input class="${cls}" type="number" min="0" step="${step}" value="${safe(value)}" placeholder="0"></label>`; }

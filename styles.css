@@ -121,3 +121,11 @@
 .return-trip{margin:16px 0 0 36px;padding-top:16px;border-top:1px dashed #e5dcd2}.return-trip-heading{display:flex;justify-content:space-between;align-items:center;font-size:.85rem;color:#766b61}.return-trip-heading button{padding:5px 10px;font-size:.75rem}.expense-card .return-trip .calc-grid{margin-left:0}.expense-card .return-trip .formula{margin-left:0}@media(max-width:650px){.return-trip{margin-left:0}}
 
 .expense-card .add-trip{margin:12px 0 0 36px;font-size:.8rem;padding:8px 12px}@media(max-width:650px){.expense-card .add-trip{margin-left:0}}
+
+@media(min-width:1101px){.expense-original{position:sticky;top:18px;max-height:calc(100vh - 36px);overflow:auto;overscroll-behavior:contain}.expense-original thead{position:sticky;top:0;z-index:1;background:#f8f2eb}}
+.admin-expense-readonly table{table-layout:fixed;width:100%}
+.admin-expense-readonly th:first-child{width:48px}
+.admin-expense-readonly th:nth-last-child(2){width:25%}
+.admin-expense-readonly th:last-child{width:150px}
+.admin-expense-readonly td{line-height:1.8;overflow-wrap:anywhere}
+.expense-original td{line-height:1.7;overflow-wrap:anywhere}
