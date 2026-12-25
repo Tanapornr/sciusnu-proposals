@@ -55,13 +55,14 @@ function showDetail(project, editing = false) {
   const draft = structuredClone(project.items);
   draft.forEach(item => {
     item.category = Object.keys(categories).find(key => categories[key].title === item.name) || '';
+    if(item.category === 'meeting') item.billingUnit = item.factors.some(f => f.unit === 'มื้อ/วัน' || f.unit === 'บาท/คน/มื้อ') ? 'meal' : 'day';
   });
-  const categoryFactors = key => {
-    const type = categories[key], factors = [];
+  const categoryFactors = (key, billingUnit = 'day') => {
+    const type = expenseType({category:key,billingUnit}), factors = [];
     if (type.quantity) factors.push({ quantity: '', unit: type.unit });
     if (type.time) factors.push({ quantity: '', unit: type.timeUnit });
     if (type.days) factors.push({ quantity: '', unit: 'วัน' });
-    factors.push({ quantity: '', unit: type.rate.replace('อัตรา (', '').replace('จำนวนเงิน (', '').replace(')', '') });
+    factors.push({ quantity: key === 'meeting' ? type.defaultRate : '', unit: type.rate.replace('อัตรา (', '').replace('จำนวนเงิน (', '').replace(')', '') });
     return factors;
   };
   let dirty = false;
@@ -116,6 +117,7 @@ function showDetail(project, editing = false) {
   }
   function renderItems() {
     $('#expenses').innerHTML = draft.map((item, index) => {
+      const billing = editable && item.category === 'meeting' ? '<label>หน่วยคำนวณ<select data-billing><option value="day" '+(item.billingUnit!=='meal'?'selected':'')+'>วัน</option><option value="meal" '+(item.billingUnit==='meal'?'selected':'')+'>มื้อ</option></select></label>' : '';
       const names = [['activityName', 'ชื่อกิจกรรม', 150], ['name', 'ชื่อรายการค่าใช้จ่าย', 300]];
       const nameCells = names.filter(([field]) => field !== 'activityName' || multi).map(([field, label, max]) =>
         '<td>' + (editable ? (field === 'name' ? '<select aria-label="ประเภทรายการ" data-category><option value="">เลือกประเภทค่าใช้จ่าย</option>' + Object.entries(categories).map(([key,type]) => '<option value="'+key+'" '+(item.category===key?'selected':'')+'>'+escapeHtml(type.title)+'</option>').join('')+'</select>' : '') + input(label, field, item[field], 'required maxlength="' + max + '"') : escapeHtml(item[field])) + '</td>').join('');
@@ -125,13 +127,21 @@ function showDetail(project, editing = false) {
         '<label class="expense-factor" data-factor="' + position + '"><span>' + escapeHtml(factor.unit) + '</span>' +
         input('จำนวน '+factor.unit, 'quantity', factor.quantity, 'type="number" required min="0" step="any"') + '</label>').join('')
         : item.factors.map(factor => escapeHtml(factor.quantity + ' ' + factor.unit)).join(' × ');
-      return '<tr class="admin-budget-row" data-row="' + index + '"><td class="admin-row-number">' + (index + 1) + '</td>' + nameCells + '<td class="admin-calculation">' + factors
+      return '<tr class="admin-budget-row" data-row="' + index + '"><td class="admin-row-number">' + (index + 1) + '</td>' + nameCells + '<td class="admin-calculation">' + billing + factors
         + '</td><td class="right" data-total="' + index + '"></td>'
         + (editable ? '<td class="admin-remove"><button type="button" class="danger" data-action="removeItem" aria-label="ลบรายการ">×</button></td>' : '') + '</tr>';
     }).join('');
     renderTotals();
   }
   form.onchange = event => {
+    if(event.target.hasAttribute('data-billing')) {
+      const item = draft[Number(event.target.closest('[data-row]').dataset.row)];
+      item.billingUnit = event.target.value;
+      const people = item.factors[0].quantity;
+      item.factors = categoryFactors('meeting', item.billingUnit);
+      item.factors[0].quantity = people;
+      dirty = true; renderItems(); return;
+    }
     if (!event.target.hasAttribute('data-category') || !event.target.value) return;
     const item = draft[Number(event.target.closest('[data-row]').dataset.row)];
     item.category = event.target.value;

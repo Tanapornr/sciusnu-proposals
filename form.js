@@ -22,13 +22,13 @@ proposerInput.addEventListener('blur', () => setTimeout(() => suggestions.classL
 proposerInput.addEventListener('keydown', event => { if (event.key === 'Escape') suggestions.classList.add('hidden'); if (event.key === 'Enter' && !suggestions.classList.contains('hidden')) { event.preventDefault(); suggestions.querySelector('button')?.click(); } });
 
 function amount(item) {
-  const type = categories[item.category];
+  const type = expenseType(item);
   const time = type.minutes ? (Number(item.times) || 0) + (Number(item.minutes) || 0) / 60 : Number(item.times) || 0;
   if (type.route) return [item, ...(item.returnTrip ? [item.returnTrip] : []), ...(item.extraTrips || [])].reduce((sum, leg) => sum + (Number(leg.quantity) || 0) * (Number(leg.price) || 0), 0);
   return (Number(item.price) || 0) * (type.quantity ? Number(item.quantity) || 0 : 1) * (type.time ? time : 1) * (type.days ? Number(item.days) || 0 : 1);
 }
 function factors(item) {
-  const type = categories[item.category];
+  const type = expenseType(item);
   if (type.route && (item.returnTrip || item.extraTrips?.length)) return [{ quantity: amount(item), unit: 'บาท (รวมทุกช่วงการเดินทาง)' }];
   const list = [];
   if (type.quantity) list.push({ quantity: Number(item.quantity), unit: type.unit });
@@ -38,7 +38,7 @@ function factors(item) {
   return list;
 }
 function factorText(item) {
-  const type = categories[item.category];
+  const type = expenseType(item);
   if (type.route) return [item, ...(item.returnTrip ? [item.returnTrip] : []), ...(item.extraTrips || [])].map((leg, index) => 'ช่วงที่ '+(index+1)+' '+(leg.quantity || 0)+' คน × '+(leg.price || 0)+' บาท').join(' + ');
   if (!type.quantity && !type.time) return 'จำนวนเงิน';
   const values = [];
@@ -61,10 +61,11 @@ function render() {
     box.querySelector('.add-item').onclick = () => { activity.items.push(newItem()); render(); };
     const list = box.querySelector('.item-list');
     activity.items.forEach((item, ii) => {
-      const type = categories[item.category], row = document.createElement('div'); row.className = 'budget-row';
+      const type = expenseType(item), row = document.createElement('div'); row.className = 'budget-row';
       const options = Object.entries(categories).map(([key, val]) => `<option value="${key}" ${key === item.category ? 'selected' : ''}>${safe(val.title)}</option>`).join('');
-      row.innerHTML = `<div class="budget-row-top"><span class="row-num">${ii + 1}</span><select class="category" aria-label="ประเภทรายการ">${options}</select><input class="detail" aria-label="รายละเอียดเพิ่มเติม" value="${safe(item.detail)}" maxlength="300"><strong class="line-total">${money(amount(item))}</strong><button type="button" class="danger remove-item" aria-label="ลบรายการ">×</button></div><div class="calc-grid">${type.route ? `<label>ต้นทาง<input class="route-from" maxlength="100" value="${safe(item.origin || '')}" placeholder="เช่น พิษณุโลก"></label><label>ปลายทาง<input class="route-to" maxlength="100" value="${safe(item.destination || '')}" placeholder="เช่น ดอนเมือง"></label>` : ''}${type.quantity ? field(type.quantity, 'quantity', item.quantity) : ''}${type.time ? field(type.time, 'times', item.times, type.minutes ? '1' : 'any') : ''}${type.minutes ? `<label>นาที<select class="minutes"><option value="0" ${Number(item.minutes || 0) === 0 ? 'selected' : ''}>0 นาที</option><option value="30" ${Number(item.minutes) === 30 ? 'selected' : ''}>30 นาที</option></select></label>` : ''}${type.days ? field('จำนวนวัน', 'days', item.days) : ''}${field(type.rate, 'price', item.price, '0.01')}</div><div class="formula">${safe(factorText(item))}</div>${type.route ? '<button type="button" class="secondary add-return">＋ เพิ่มขากลับ</button>' : ''}`;
-      row.querySelector('.category').onchange = e => { item.category = e.target.value; item.detail = categories[item.category].title; item.quantity = item.times = item.days = item.minutes = item.price = ''; render(); };
+      row.innerHTML = `<div class="budget-row-top"><span class="row-num">${ii + 1}</span><select class="category" aria-label="ประเภทรายการ">${options}</select><input class="detail" aria-label="รายละเอียดเพิ่มเติม" value="${safe(item.detail)}" maxlength="300"><strong class="line-total">${money(amount(item))}</strong><button type="button" class="danger remove-item" aria-label="ลบรายการ">×</button></div><div class="calc-grid">${item.category === 'meeting' ? `<label>หน่วยคำนวณ<select class="billing-unit"><option value="day" ${item.billingUnit !== 'meal' ? 'selected' : ''}>วัน</option><option value="meal" ${item.billingUnit === 'meal' ? 'selected' : ''}>มื้อ</option></select></label>` : ''}${type.route ? `<label>ต้นทาง<input class="route-from" maxlength="100" value="${safe(item.origin || '')}" placeholder="เช่น พิษณุโลก"></label><label>ปลายทาง<input class="route-to" maxlength="100" value="${safe(item.destination || '')}" placeholder="เช่น ดอนเมือง"></label>` : ''}${type.quantity ? field(type.quantity, 'quantity', item.quantity) : ''}${type.time ? field(type.time, 'times', item.times, type.minutes ? '1' : 'any') : ''}${type.minutes ? `<label>นาที<select class="minutes"><option value="0" ${Number(item.minutes || 0) === 0 ? 'selected' : ''}>0 นาที</option><option value="30" ${Number(item.minutes) === 30 ? 'selected' : ''}>30 นาที</option></select></label>` : ''}${type.days ? field('จำนวนวัน', 'days', item.days) : ''}${field(type.rate, 'price', item.price, '0.01')}</div><div class="formula">${safe(factorText(item))}</div>${type.route ? '<button type="button" class="secondary add-return">＋ เพิ่มขากลับ</button>' : ''}`;
+      row.querySelector('.category').onchange = e => { item.category = e.target.value; item.detail = categories[item.category].title; item.quantity = item.times = item.days = item.minutes = item.price = ''; item.billingUnit = 'day'; if(item.category === 'meeting') item.price = 240; render(); };
+      row.querySelector('.billing-unit')?.addEventListener('change', e => { item.billingUnit = e.target.value; item.price = expenseType(item).defaultRate; item.times = ''; item.days = ''; render(); });
       row.querySelector('.detail').oninput = e => { item.detail = e.target.value; };
       for (const key of ['quantity', 'times', 'days', 'minutes', 'price']) row.querySelector('.' + key)?.addEventListener('input', e => { item[key] = e.target.value; totals(); row.querySelector('.formula').textContent = factorText(item); });
       const updateRoute = () => {
@@ -128,7 +129,7 @@ function validateActivities() {
   if (!activities.length || activities.some(a => !a.items.length)) return 'กรุณาเพิ่มรายการค่าใช้จ่ายทุกกิจกรรม';
   if (multi() && activities.some(a => !a.name.trim())) return 'กรุณากรอกชื่อกิจกรรมให้ครบ';
   for (const activity of activities) for (const item of activity.items) {
-    const t = categories[item.category];
+    const t = expenseType(item);
     if (t.route && (item.extraTrips || []).some(leg => !leg.origin.trim() || !leg.destination.trim() || leg.quantity === '' || leg.price === '' || !Number.isFinite(Number(leg.quantity)) || !Number.isFinite(Number(leg.price)) || Number(leg.quantity) < 0 || Number(leg.price) < 0)) return 'กรุณากรอกข้อมูลช่วงการเดินทางให้ครบ';
     if (t.route && item.returnTrip && (!item.returnTrip.origin.trim() || !item.returnTrip.destination.trim() || item.returnTrip.quantity === '' || item.returnTrip.price === '' || !Number.isFinite(Number(item.returnTrip.quantity)) || !Number.isFinite(Number(item.returnTrip.price)) || Number(item.returnTrip.quantity) < 0 || Number(item.returnTrip.price) < 0)) return 'กรุณากรอกข้อมูลขากลับให้ครบ';
     if (!item.detail.trim() || item.price === '' || (t.quantity && item.quantity === '') || (t.time && item.times === '') || (t.days && item.days === '') || (t.minutes && (!Number.isInteger(Number(item.times)) || ![0, 30].includes(Number(item.minutes || 0))))) return 'กรุณากรอกรายละเอียด จำนวน และอัตราให้ครบ';
