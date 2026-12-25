@@ -138,3 +138,9 @@
 .admin-expense-form #expenseTotals{padding:0;background:transparent;border:0}
 .additional-project-notes{margin-top:14px!important;font-size:.85rem}
 @media(max-width:650px){.project-grand-total{width:100%;padding:18px}#detail .project-grand-total>strong{font-size:1.4rem}}
+
+.project-grand-total{width:fit-content;max-width:100%;gap:3px;margin:12px 0 0 auto;padding:10px 14px;border-width:1px;border-radius:9px}
+.project-grand-total>span{font-size:.78rem}
+#detail .project-grand-total>strong{font-size:1.15rem;line-height:1.35}
+.project-grand-total>small{font-size:.7rem}
+@media(max-width:650px){.project-grand-total{width:fit-content;padding:9px 12px}#detail .project-grand-total>strong{font-size:1.1rem}}

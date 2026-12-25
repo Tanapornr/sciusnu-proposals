@@ -116,7 +116,7 @@ function showDetail(project, editing = false) {
       if (item.activityName) groups.set(item.activityName, (groups.get(item.activityName) || 0) + total);
     });
     $('#expenseTotals').innerHTML = [...groups].map(([name, total]) => '<p>' + escapeHtml(name) + ' · ' + money(total) + '</p>').join('')
-      + '<div class="project-grand-total"><span>รวมทั้งโครงการ</span><strong>' + money(draft.reduce((sum, item) => sum + subtotal(item), 0)) + '</strong><small>หมายเหตุ ถัวเฉลี่ยทุกรายการ</small></div>';
+      + '<div class="project-grand-total"><span>รวมทั้งโครงการ</span><strong>' + money(draft.reduce((sum, item) => sum + subtotal(item), 0)) + '</strong><small>ถัวเฉลี่ยทุกรายการ</small></div>';
   }
   function renderItems() {
     $('#expenses').innerHTML = draft.map((item, index) => {
