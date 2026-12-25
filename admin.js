@@ -55,14 +55,14 @@ function showDetail(project, editing = false) {
   const draft = structuredClone(project.items);
   draft.forEach(item => {
     item.category = Object.keys(categories).find(key => categories[key].title === item.name) || '';
-    if(['meeting', 'allowance'].includes(item.category)) item.billingUnit = item.factors.some(f => f.unit === 'มื้อ/วัน' || f.unit === 'บาท/คน/มื้อ') ? 'meal' : 'day';
+    if(item.category === 'allowance') item.billingUnit = item.factors.some(f => f.unit === 'มื้อ/วัน' || f.unit === 'บาท/คน/มื้อ') ? 'meal' : 'day';
   });
   const categoryFactors = (key, billingUnit = 'day') => {
     const type = expenseType({category:key,billingUnit}), factors = [];
     if (type.quantity) factors.push({ quantity: '', unit: type.unit });
     if (type.time) factors.push({ quantity: '', unit: type.timeUnit });
     if (type.days) factors.push({ quantity: '', unit: 'วัน' });
-    factors.push({ quantity: ['meeting', 'allowance'].includes(key) ? type.defaultRate : '', unit: type.rate.replace('อัตรา (', '').replace('จำนวนเงิน (', '').replace(')', '') });
+    factors.push({ quantity: key === 'allowance' ? type.defaultRate : '', unit: type.rate.replace('อัตรา (', '').replace('จำนวนเงิน (', '').replace(')', '') });
     return factors;
   };
   let dirty = false;
@@ -117,7 +117,7 @@ function showDetail(project, editing = false) {
   }
   function renderItems() {
     $('#expenses').innerHTML = draft.map((item, index) => {
-      const billing = editable && ['meeting', 'allowance'].includes(item.category) ? '<label>หน่วยคำนวณ<select data-billing><option value="day" '+(item.billingUnit!=='meal'?'selected':'')+'>วัน</option><option value="meal" '+(item.billingUnit==='meal'?'selected':'')+'>มื้อ</option></select></label>' : '';
+      const billing = editable && item.category === 'allowance' ? '<label>หน่วยคำนวณ<select data-billing><option value="day" '+(item.billingUnit!=='meal'?'selected':'')+'>วัน</option><option value="meal" '+(item.billingUnit==='meal'?'selected':'')+'>มื้อ</option></select></label>' : '';
       const names = [['activityName', 'ชื่อกิจกรรม', 150], ['name', 'ชื่อรายการค่าใช้จ่าย', 300]];
       const nameCells = names.filter(([field]) => field !== 'activityName' || multi).map(([field, label, max]) =>
         '<td>' + (editable ? (field === 'name' ? '<select aria-label="ประเภทรายการ" data-category><option value="">เลือกประเภทค่าใช้จ่าย</option>' + Object.entries(categories).map(([key,type]) => '<option value="'+key+'" '+(item.category===key?'selected':'')+'>'+escapeHtml(type.title)+'</option>').join('')+'</select>' : '') + input(label, field, item[field], 'required maxlength="' + max + '"') : escapeHtml(item[field])) + '</td>').join('');

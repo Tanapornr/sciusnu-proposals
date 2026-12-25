@@ -1,7 +1,7 @@
 const categories = {
   speaker: { title: 'ค่าวิทยากร', quantity: 'จำนวนคน', time: 'จำนวนชั่วโมง', minutes: true, rate: 'อัตรา (บาท/คน/ชั่วโมง)', unit: 'คน', timeUnit: 'ชั่วโมง' },
   speakerTravel: { title: 'ค่าเดินทางวิทยากร', quantity: 'ระยะทาง (กิโลเมตร)', rate: 'อัตรา (บาท/กิโลเมตร)', unit: 'กิโลเมตร' },
-  meeting: { title: 'ค่าเบี้ยประชุม', quantity: 'จำนวนคน', time: 'จำนวนวัน', rate: 'อัตรา (บาท/คน/วัน)', unit: 'คน', timeUnit: 'วัน', defaultRate: 240 },
+  meeting: { title: 'ค่าเบี้ยประชุม', quantity: 'จำนวนคน', time: 'จำนวนครั้ง', rate: 'อัตรา (บาท/คน/ครั้ง)', unit: 'คน', timeUnit: 'ครั้ง' },
   allowance: { title: 'ค่าเบี้ยเลี้ยง', quantity: 'จำนวนคน', time: 'จำนวนวัน', rate: 'อัตรา (บาท/คน/วัน)', unit: 'คน', timeUnit: 'วัน', defaultRate: 240 },
   food: { title: 'ค่าอาหาร', quantity: 'จำนวนคน', time: 'จำนวนมื้อ/วัน', days: true, rate: 'อัตรา (บาท/คน/มื้อ)', unit: 'คน', timeUnit: 'มื้อ/วัน' },
   snack: { title: 'ค่าอาหารว่างและเครื่องดื่ม', quantity: 'จำนวนคน', time: 'จำนวนมื้อ/วัน', days: true, rate: 'อัตรา (บาท/คน/มื้อ)', unit: 'คน', timeUnit: 'มื้อ/วัน' },
@@ -19,6 +19,6 @@ const categories = {
 };
 
 function expenseType(item) {
-  if(!['meeting', 'allowance'].includes(item.category) || item.billingUnit !== 'meal') return categories[item.category];
+  if(item.category !== 'allowance' || item.billingUnit !== 'meal') return categories[item.category];
   return {...categories[item.category], time:'จำนวนมื้อต่อวัน', timeUnit:'มื้อ/วัน', days:true, rate:'อัตรา (บาท/คน/มื้อ)', defaultRate:80};
 }
