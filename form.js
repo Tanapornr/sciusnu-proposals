@@ -24,12 +24,12 @@ proposerInput.addEventListener('keydown', event => { if (event.key === 'Escape')
 function amount(item) {
   const type = categories[item.category];
   const time = type.minutes ? (Number(item.times) || 0) + (Number(item.minutes) || 0) / 60 : Number(item.times) || 0;
-  if (type.route && item.returnTrip) return (Number(item.quantity) || 0) * (Number(item.price) || 0) + (Number(item.returnTrip.quantity) || 0) * (Number(item.returnTrip.price) || 0);
+  if (type.route) return [item, ...(item.returnTrip ? [item.returnTrip] : []), ...(item.extraTrips || [])].reduce((sum, leg) => sum + (Number(leg.quantity) || 0) * (Number(leg.price) || 0), 0);
   return (Number(item.price) || 0) * (type.quantity ? Number(item.quantity) || 0 : 1) * (type.time ? time : 1) * (type.days ? Number(item.days) || 0 : 1);
 }
 function factors(item) {
   const type = categories[item.category];
-  if (type.route && item.returnTrip) return [{ quantity: amount(item), unit: 'บาท (รวมขาไปและขากลับ)' }];
+  if (type.route && (item.returnTrip || item.extraTrips?.length)) return [{ quantity: amount(item), unit: 'บาท (รวมทุกช่วงการเดินทาง)' }];
   const list = [];
   if (type.quantity) list.push({ quantity: Number(item.quantity), unit: type.unit });
   if (type.time) list.push({ quantity: type.minutes ? Number(item.times) + Number(item.minutes || 0) / 60 : Number(item.times), unit: type.timeUnit });
@@ -39,7 +39,7 @@ function factors(item) {
 }
 function factorText(item) {
   const type = categories[item.category];
-  if (type.route && item.returnTrip) return 'ขาไป '+(item.quantity || 0)+' คน × '+(item.price || 0)+' บาท + ขากลับ '+(item.returnTrip.quantity || 0)+' คน × '+(item.returnTrip.price || 0)+' บาท';
+  if (type.route) return [item, ...(item.returnTrip ? [item.returnTrip] : []), ...(item.extraTrips || [])].map((leg, index) => 'ช่วงที่ '+(index+1)+' '+(leg.quantity || 0)+' คน × '+(leg.price || 0)+' บาท').join(' + ');
   if (!type.quantity && !type.time) return 'จำนวนเงิน';
   const values = [];
   if (type.quantity) values.push(`${item.quantity || 0} ${type.unit}`);
@@ -73,22 +73,32 @@ function render() {
       };
       row.querySelector('.route-from')?.addEventListener('input', event => { item.origin = event.target.value; updateRoute(); });
       row.querySelector('.route-to')?.addEventListener('input', event => { item.destination = event.target.value; updateRoute(); });
-      if (type.route && item.returnTrip) {
+      if (type.route) {
+        const addLeg = document.createElement('button');
+        addLeg.type = 'button'; addLeg.className = 'secondary add-trip'; addLeg.textContent = '＋ เพิ่มช่วงการเดินทาง';
+        addLeg.onclick = () => {
+          const previous = item.extraTrips?.at(-1) || item.returnTrip || item;
+          (item.extraTrips ||= []).push({ origin: previous.destination || '', destination: '', quantity: previous.quantity, price: '' });
+          render();
+        };
+        row.append(addLeg);
+      }
+      [ ...(type.route && item.returnTrip ? [item.returnTrip] : []), ...(type.route ? item.extraTrips || [] : []) ].forEach((back, legIndex) => {
         row.querySelector('.add-return')?.remove();
-        const back = item.returnTrip;
+
         const section = document.createElement('div');
         section.className = 'return-trip';
-        section.innerHTML = '<div class="return-trip-heading"><b>ขากลับ</b><button type="button" class="secondary remove-return">ลบขากลับ</button></div><div class="calc-grid"><label>ต้นทาง<input data-return="origin" maxlength="100" value="'+safe(back.origin)+'"></label><label>ปลายทาง<input data-return="destination" maxlength="100" value="'+safe(back.destination)+'"></label><label>จำนวนคน<input data-return="quantity" type="number" min="0" step="1" value="'+safe(back.quantity)+'"></label><label>ราคาต่อคน (บาท/คน)<input data-return="price" type="number" min="0" step="0.01" value="'+safe(back.price)+'"></label></div><div class="formula return-formula"></div>';
+        section.innerHTML = '<div class="return-trip-heading"><b>ช่วงการเดินทางที่ '+(legIndex+2)+'</b><button type="button" class="secondary remove-return">ลบช่วงนี้</button></div><div class="calc-grid"><label>ต้นทาง<input data-return="origin" maxlength="100" value="'+safe(back.origin)+'"></label><label>ปลายทาง<input data-return="destination" maxlength="100" value="'+safe(back.destination)+'"></label><label>จำนวนคน<input data-return="quantity" type="number" min="0" step="1" value="'+safe(back.quantity)+'"></label><label>ราคาต่อคน (บาท/คน)<input data-return="price" type="number" min="0" step="0.01" value="'+safe(back.price)+'"></label></div><div class="formula return-formula"></div>';
         section.querySelectorAll('[data-return]').forEach(input => input.oninput = event => {
           back[event.target.dataset.return] = event.target.value;
           totals();
           section.querySelector('.return-formula').textContent = (back.quantity || 0)+' คน × '+(back.price || 0)+' บาท';
           row.querySelector('.formula').textContent = factorText(item);
         });
-        section.querySelector('.remove-return').onclick = () => { delete item.returnTrip; render(); };
+        section.querySelector('.remove-return').onclick = () => { if (back === item.returnTrip) delete item.returnTrip; else item.extraTrips.splice(item.extraTrips.indexOf(back), 1); render(); };
         section.querySelector('.return-formula').textContent = (back.quantity || 0)+' คน × '+(back.price || 0)+' บาท';
         row.append(section);
-      }
+      });
       row.querySelector('.add-return')?.addEventListener('click', () => {
         item.returnTrip = { origin: item.destination || '', destination: item.origin || '', quantity: item.quantity, price: '' };
         render();
@@ -119,6 +129,7 @@ function validateActivities() {
   if (multi() && activities.some(a => !a.name.trim())) return 'กรุณากรอกชื่อกิจกรรมให้ครบ';
   for (const activity of activities) for (const item of activity.items) {
     const t = categories[item.category];
+    if (t.route && (item.extraTrips || []).some(leg => !leg.origin.trim() || !leg.destination.trim() || leg.quantity === '' || leg.price === '' || !Number.isFinite(Number(leg.quantity)) || !Number.isFinite(Number(leg.price)) || Number(leg.quantity) < 0 || Number(leg.price) < 0)) return 'กรุณากรอกข้อมูลช่วงการเดินทางให้ครบ';
     if (t.route && item.returnTrip && (!item.returnTrip.origin.trim() || !item.returnTrip.destination.trim() || item.returnTrip.quantity === '' || item.returnTrip.price === '' || !Number.isFinite(Number(item.returnTrip.quantity)) || !Number.isFinite(Number(item.returnTrip.price)) || Number(item.returnTrip.quantity) < 0 || Number(item.returnTrip.price) < 0)) return 'กรุณากรอกข้อมูลขากลับให้ครบ';
     if (!item.detail.trim() || item.price === '' || (t.quantity && item.quantity === '') || (t.time && item.times === '') || (t.days && item.days === '') || (t.minutes && (!Number.isInteger(Number(item.times)) || ![0, 30].includes(Number(item.minutes || 0))))) return 'กรุณากรอกรายละเอียด จำนวน และอัตราให้ครบ';
   }
@@ -130,7 +141,7 @@ function payload() {
   const targets = [['นักเรียน', data.targetStudents], ['อาจารย์คณะ', data.targetFaculty], ['คุณครูโรงเรียน', data.targetTeachers], ['บุคลากรสายสนับสนุน', data.targetStaff], [data.targetOtherLabel?.trim() || 'อื่น ๆ', data.targetOtherCount]];
   data.target = targets.filter(([, count]) => Number(count) > 0).map(([name, count]) => `${name} ${Number(count)} คน`).join(', ');
   data.notes = String(data.notes || '').trim();
-  data.items = activities.flatMap(a => a.items.map(item => ({ name: item.detail.trim() + (item.returnTrip ? '\nขาไป '+(item.origin || '')+' → '+(item.destination || '')+' · '+item.quantity+' คน × '+item.price+' บาท\nขากลับ '+item.returnTrip.origin+' → '+item.returnTrip.destination+' · '+item.returnTrip.quantity+' คน × '+item.returnTrip.price+' บาท' : ''), activityName: multi() ? a.name.trim() : '', factors: factors(item) })));
+  data.items = activities.flatMap(a => a.items.map(item => ({ name: item.detail.trim() + (item.extraTrips?.length ? '\n'+[item, ...(item.returnTrip ? [item.returnTrip] : []), ...item.extraTrips].map((leg,index)=>'ช่วงที่ '+(index+1)+' '+(leg.origin || '')+' → '+(leg.destination || '')+' · '+leg.quantity+' คน × '+leg.price+' บาท').join('\n') : '') + (!item.extraTrips?.length && item.returnTrip ? '\nขาไป '+(item.origin || '')+' → '+(item.destination || '')+' · '+item.quantity+' คน × '+item.price+' บาท\nขากลับ '+item.returnTrip.origin+' → '+item.returnTrip.destination+' · '+item.returnTrip.quantity+' คน × '+item.returnTrip.price+' บาท' : ''), activityName: multi() ? a.name.trim() : '', factors: factors(item) })));
   return data;
 }
 function buildPrint() {
