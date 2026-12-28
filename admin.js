@@ -13,12 +13,18 @@ async function api(url, method = 'GET', body) {
 }
 
 let currentProjects = [];
+let currentFiscalYear = 2570;
+let activeManagementYear;
+let compareYearA;
+let compareYearB;
 function showProjects(projects) {
   currentProjects = projects;
   $('#loginBox').classList.add('hidden');
   $('#dashboard').classList.remove('hidden');
-  $('#metricCount').textContent = String(projects.length);
-  const total = projects.reduce((sum, project) => sum + Number(project.total || 0), 0);
+  refreshYearChoices(projects);
+  const visible = projects.filter(project => Number(project.fiscalYear || 2570) === activeManagementYear);
+  $('#metricCount').textContent = String(visible.length);
+  const total = visible.reduce((sum, project) => sum + Number(project.total || 0), 0);
   $('#metricTotal').textContent = money(total);
   const remaining = 9000000 - total;
   $('#metricRemaining').textContent = money(remaining);
@@ -26,7 +32,7 @@ function showProjects(projects) {
   $('#balanceLabel').textContent = remaining < 0 ? 'เกินวงเงินงบประมาณ' : 'งบประมาณคงเหลือ';
   const host = $('#projectRows');
   host.replaceChildren();
-  projects.slice().sort((a, b) => String(a.id).localeCompare(String(b.id), 'th', { numeric: true })).forEach((project) => {
+  visible.slice().sort((a, b) => String(a.id).localeCompare(String(b.id), 'th', { numeric: true })).forEach((project) => {
     const row = document.createElement('tr');
     row.className = 'clickable';
     row.innerHTML = `<td><b>${escapeHtml(project.id)}</b></td><td>${escapeHtml(new Date(project.submittedAt).toLocaleDateString('th-TH'))}</td><td><b>${escapeHtml(project.name)}</b></td><td>${escapeHtml(project.type)}</td><td>${escapeHtml(project.proposer)}</td><td class="right"><b>${amountText(project.total)}</b></td><td><span class="pill ${project.status === 'อนุมัติแล้ว' ? 'approval-green' : 'approval-pending'}">${escapeHtml(project.status === 'อนุมัติแล้ว' ? project.status : 'รออนุมัติ')}</span>${project.status === 'อนุมัติแล้ว' && project.approvedAt ? '<small class="approval-date">อนุมัติเมื่อ ' + escapeHtml(dateTime(project.approvedAt)) + ' น.</small>' : ''}</td>`;
@@ -36,17 +42,75 @@ function showProjects(projects) {
     host.append(row);
   });
   $('#detail').classList.add('hidden');
-  renderResponsibilities(projects);
-  renderProgress(projects);
+  renderResponsibilities(visible);
+  renderProgress(visible);
+  renderComparison(projects);
 }
 async function loadProjects() {
-  try { showProjects((await api('/api/submissions')).rows); }
+  try { const data=await api('/api/submissions');currentFiscalYear=Number(data.currentFiscalYear)||2570;activeManagementYear??=currentFiscalYear;showProjects(data.rows); }
   catch (error) {
     $('#loginBox').classList.remove('hidden');
     $('#dashboard').classList.add('hidden');
     if (error.message !== 'กรุณาเข้าสู่ระบบผู้ดูแล') $('#loginStatus').textContent = error.message;
   }
 }
+function refreshYearChoices(projects){
+  const years=[...new Set([2570,currentFiscalYear,currentFiscalYear+1,Math.max(2570,currentFiscalYear-1),...projects.map(project=>Number(project.fiscalYear)||2570)])].filter(year=>year<=2600).sort((a,b)=>a-b);
+  activeManagementYear??=currentFiscalYear;
+  compareYearA??=(currentFiscalYear===2570?2570:currentFiscalYear-1);
+  compareYearB??=(currentFiscalYear===2570?2571:currentFiscalYear);
+  for(const [id,selected] of [['managementYear',activeManagementYear],['compareYearA',compareYearA],['compareYearB',compareYearB]]){
+    const select=$('#'+id);
+    select.innerHTML=years.map(year=>'<option value="'+year+'">'+year+'</option>').join('');
+    select.value=String(selected);
+  }
+  $('#currentFiscalYear').value=String(currentFiscalYear);
+}
+function renderComparison(projects){
+  const a=Number($('#compareYearA').value),b=Number($('#compareYearB').value);
+  compareYearA=a;compareYearB=b;
+  const first=projects.filter(project=>Number(project.fiscalYear||2570)===a),second=projects.filter(project=>Number(project.fiscalYear||2570)===b);
+  const sum=rows=>rows.reduce((total,project)=>total+Number(project.total||0),0);
+  const totalA=sum(first),totalB=sum(second),hasBoth=first.length>0&&second.length>0&&a!==b;
+  $('#compareLabelA').textContent='ปีงบประมาณ '+a;
+  $('#compareLabelB').textContent='ปีงบประมาณ '+b;
+  $('#compareTotalA').textContent=money(totalA);
+  $('#compareTotalB').textContent=money(totalB);
+  const difference=$('#compareDifference');
+  difference.textContent=hasBoth?(totalB-totalA>0?'+':'')+money(totalB-totalA):'—';
+  difference.className=hasBoth?(totalB-totalA<0?'compare-decrease':'compare-increase'):'';
+  $('#compareStatus').textContent=a===b?'กรุณาเลือกคนละปีเพื่อเปรียบเทียบ':!hasBoth?'ยังไม่มีข้อมูลครบทั้งสองปี จึงยังไม่คำนวณผลต่าง':'';
+  for(const [id,year] of [['compareHeadA',a],['compareHeadB',b],['compareProjectHeadA',a],['compareProjectHeadB',b]])$('#'+id).textContent='ปี '+year+' · จำนวน / งบประมาณ (บาท)';
+  const types=[['ทั้งหมด',null],['โครงการเดิม','เดิม'],['โครงการใหม่','ใหม่']];
+  $('#compareTypes').innerHTML=types.map(([label,type])=>{
+    const left=type?first.filter(project=>project.type===type):first,right=type?second.filter(project=>project.type===type):second;
+    const amountA=sum(left),amountB=sum(right),delta=amountB-amountA;
+    return '<tr><th>'+label+'</th><td>'+left.length+' โครงการ · '+amountText(amountA)+'</td><td>'+right.length+' โครงการ · '+amountText(amountB)+'</td><td class="right '+(hasBoth?(delta<0?'compare-decrease':'compare-increase'):'')+'">'+(hasBoth?(delta>0?'+':'')+amountText(delta):'—')+'</td></tr>';
+  }).join('');
+  const grouped=rows=>{const map=new Map();rows.forEach(project=>{const key=String(project.name||'').trim().replace(/\s+/g,' ').toLocaleLowerCase('th-TH');const previous=map.get(key)||{name:project.name,total:0,count:0};previous.total+=Number(project.total||0);previous.count++;map.set(key,previous)});return map};
+  const oldProjects=grouped(first),newProjects=grouped(second),common=[...oldProjects.keys()].filter(key=>newProjects.has(key));
+  $('#compareProjects').innerHTML=common.map(key=>{const old=oldProjects.get(key),latest=newProjects.get(key),delta=latest.total-old.total;return '<tr><td>'+escapeHtml(latest.name)+'</td><td>'+old.count+' โครงการ · '+amountText(old.total)+'</td><td>'+latest.count+' โครงการ · '+amountText(latest.total)+'</td><td class="right '+(delta<0?'compare-decrease':'compare-increase')+'">'+(delta>0?'+':'')+amountText(delta)+'</td></tr>'}).join('')||'<tr><td colspan="4" class="compare-empty">ยังไม่มีโครงการชื่อเดียวกันในสองปีที่เลือก</td></tr>';
+}
+function switchAdminView(comparison){
+  $('#managementPanel').classList.toggle('hidden',comparison);
+  $('#comparisonPanel').classList.toggle('hidden',!comparison);
+  $('#manageTab').classList.toggle('active',!comparison);
+  $('#compareTab').classList.toggle('active',comparison);
+  $('#manageTab').classList.toggle('secondary',comparison);
+  $('#compareTab').classList.toggle('secondary',!comparison);
+  if(comparison)renderComparison(currentProjects);
+}
+$('#manageTab').onclick=()=>switchAdminView(false);
+$('#compareTab').onclick=()=>switchAdminView(true);
+$('#managementYear').onchange=event=>{activeManagementYear=Number(event.target.value);showProjects(currentProjects)};
+$('#compareYearA').onchange=()=>renderComparison(currentProjects);
+$('#compareYearB').onchange=()=>renderComparison(currentProjects);
+$('#saveFiscalYear').onclick=async()=>{
+  const year=Number($('#currentFiscalYear').value),status=$('#fiscalStatus');
+  if(!Number.isInteger(year)||year<2570||year>2600){status.textContent='กรุณาระบุปีงบประมาณ 2570–2600';return}
+  const button=$('#saveFiscalYear');button.disabled=true;status.textContent='กำลังบันทึกปีงบประมาณ…';
+  try{const result=await api('/api/submissions?action=fiscalYear','PATCH',{year});currentFiscalYear=result.currentFiscalYear;activeManagementYear=currentFiscalYear;showProjects(currentProjects);status.textContent='เปิดรับโครงการปีงบประมาณ '+year+' เรียบร้อยแล้ว'}catch(error){status.textContent=error.message}finally{button.disabled=false}
+};
 const dateTime = value => new Intl.DateTimeFormat('th-TH', {
   dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Bangkok'
 }).format(new Date(value));

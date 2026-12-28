@@ -1,5 +1,5 @@
 const SHEET_ID='1ivUPdP_ktsbN5tIJenM7MQ5gWtWfSJW7GFzwUjMMMI8',OVERVIEW='ภาพรวมโครงการ';
-const HEADERS=['รหัสโครงการ','วันที่ส่ง','ชื่อโครงการ','ประเภท','วัตถุประสงค์','กลุ่มเป้าหมาย','ระยะเวลาดำเนินงาน','ผู้เสนอโครงการ','การจัดโครงการ','งบประมาณรวม','รายละเอียดค่าใช้จ่าย JSON','หมายเหตุ','สถานะ','แท็บรายละเอียด','แก้ไขโดย','แก้ไขเมื่อ','อนุมัติโดย','อนุมัติเมื่อ','อีเมลแจ้งผล','ลายนิ้วมืองบตั้งต้น','อีเมลผู้เสนอ','รายการที่เสนอเดิม JSON','ผู้ร่วมรับผิดชอบ JSON','สถานะดำเนินงาน','ยอดเบิกจ่าย','ผู้ร่วมที่แจ้งแล้ว JSON'];
+const HEADERS=['รหัสโครงการ','วันที่ส่ง','ชื่อโครงการ','ประเภท','วัตถุประสงค์','กลุ่มเป้าหมาย','ระยะเวลาดำเนินงาน','ผู้เสนอโครงการ','การจัดโครงการ','งบประมาณรวม','รายละเอียดค่าใช้จ่าย JSON','หมายเหตุ','สถานะ','แท็บรายละเอียด','แก้ไขโดย','แก้ไขเมื่อ','อนุมัติโดย','อนุมัติเมื่อ','อีเมลแจ้งผล','ลายนิ้วมืองบตั้งต้น','อีเมลผู้เสนอ','รายการที่เสนอเดิม JSON','ผู้ร่วมรับผิดชอบ JSON','สถานะดำเนินงาน','ยอดเบิกจ่าย','ผู้ร่วมที่แจ้งแล้ว JSON','ปีงบประมาณ'];
 const PROGRESS_STATUSES=['ยังไม่ถึงระยะเวลาดำเนินการ','ขออนุมัติโครงการแล้ว','อยู่ในระหว่างดำเนินการ','สิ้นสุดโครงการแล้ว'];
 const COLLABORATOR_EMAILS_ENABLED=false;
 function json_(x){return ContentService.createTextOutput(JSON.stringify(x)).setMimeType(ContentService.MimeType.JSON)}
@@ -9,7 +9,7 @@ function doPost(e){
     if(!key||q.token!==key)throw Error('ไม่ได้รับอนุญาตให้เชื่อมต่อชีต');
     const book=SpreadsheetApp.openById(SHEET_ID),lock=LockService.getScriptLock();lock.waitLock(30000);
     try{
-      const result=q.action==='list'?list_(book):q.action==='publicList'?publicList_(book):q.action==='submit'?submit_(book,q.proposal):q.action==='review'?review_(book,q):q.action==='responsibilities'?responsibilities_(book,q):q.action==='progress'?progress_(book,q):null;
+      const result=q.action==='list'?list_(book):q.action==='publicList'?publicList_(book):q.action==='submit'?submit_(book,q.proposal):q.action==='review'?review_(book,q):q.action==='responsibilities'?responsibilities_(book,q):q.action==='progress'?progress_(book,q):q.action==='fiscalYear'?setFiscalYear_(q.year):null;
       if(!result)throw Error('คำสั่งไม่ถูกต้อง');
       return json_({ok:true,...result});
     }finally{try{SpreadsheetApp.flush()}finally{lock.releaseLock()}}
@@ -17,9 +17,12 @@ function doPost(e){
 }
 function overview_(book){
   let s=book.getSheetByName(OVERVIEW);if(!s)s=book.insertSheet(OVERVIEW,0);
+  if(s.getMaxColumns()<HEADERS.length)s.insertColumnsAfter(s.getMaxColumns(),HEADERS.length-s.getMaxColumns());
   if(s.getRange(1,HEADERS.length).getValue()!==HEADERS[HEADERS.length-1]){s.getRange(1,1,1,HEADERS.length).setValues([HEADERS]);s.setFrozenRows(1)}return s;
 }
 function rows_(s){return s.getLastRow()<2?[]:s.getRange(2,1,s.getLastRow()-1,HEADERS.length).getValues()}
+function fiscalYear_(){const year=Number(PropertiesService.getScriptProperties().getProperty('CURRENT_FISCAL_YEAR'));return Number.isInteger(year)&&year>=2570&&year<=2600?year:2570}
+function setFiscalYear_(year){const n=Number(year);if(!Number.isInteger(n)||n<2570||n>2600)throw Error('ปีงบประมาณไม่ถูกต้อง');PropertiesService.getScriptProperties().setProperty('CURRENT_FISCAL_YEAR',String(n));return {currentFiscalYear:n}}
 function amount_(v){const n=Number(v);if(!Number.isFinite(n)||n<0||n>1e12)throw Error('จำนวนเงินไม่ถูกต้อง');return n}
 function nextId_(s){const n=rows_(s).reduce((m,r)=>/^\d+$/.test(String(r[0]))?Math.max(m,Number(r[0])):m,0);return String(n+1).padStart(2,'0')}
 function title_(book,name,id){return 'โครงการ '+String(id).padStart(2,'0')}
@@ -51,7 +54,7 @@ function readProject_(book,r){
   const total=items.reduce((sum,it)=>sum+Number(it.total),0);
   const status=approved?'อนุมัติแล้ว':'รออนุมัติ';
   const version=Utilities.base64EncodeWebSafe(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256,JSON.stringify([budgetKey_(items),status,r[2],r[4],r[5],r[6],r[11]])));
-  return {id:String(r[0]).padStart(2,'0'),submittedAt:r[1],name:r[2],type:r[3],objectives:r[4],target:r[5],period:r[6],proposer:r[7],department:r[8],total,items,notes:r[11],status,tabName:r[13],editedBy:r[14],editedAt:r[15],approvedBy:r[16],approvedAt:r[17],emailStatus:r[18],originalItems:r[21]?JSON.parse(r[21]):null,assistants:r[22]?JSON.parse(r[22]):[],progressStatus:PROGRESS_STATUSES.includes(r[23])?r[23]:PROGRESS_STATUSES[0],disbursed:Number(r[24])||0,version};
+  return {id:String(r[0]).padStart(2,'0'),submittedAt:r[1],name:r[2],type:r[3],objectives:r[4],target:r[5],period:r[6],proposer:r[7],department:r[8],total,items,notes:r[11],status,tabName:r[13],editedBy:r[14],editedAt:r[15],approvedBy:r[16],approvedAt:r[17],emailStatus:r[18],originalItems:r[21]?JSON.parse(r[21]):null,assistants:r[22]?JSON.parse(r[22]):[],progressStatus:PROGRESS_STATUSES.includes(r[23])?r[23]:PROGRESS_STATUSES[0],disbursed:Number(r[24])||0,fiscalYear:Number(r[26])||2570,version};
 }
 function publicList_(book){return {rows:rows_(overview_(book)).filter(r=>r[0]!==''&&r[12]==='อนุมัติแล้ว').map(r=>({id:String(r[0]).padStart(2,'0'),name:r[2],budget:Number(r[9])||0,proposer:r[7],assistants:r[22]?JSON.parse(r[22]):[],period:r[6],progressStatus:PROGRESS_STATUSES.includes(r[23])?r[23]:PROGRESS_STATUSES[0],disbursed:Number(r[24])||0})).sort((a,b)=>Number(a.id)-Number(b.id))}}
 function progress_(book,q){
@@ -70,7 +73,7 @@ function progress_(book,q){
 function list_(book){
   const s=overview_(book);
   syncResponsibilities_(book);
-  return {rows:rows_(s).flatMap((r,i)=>{
+  return {currentFiscalYear:fiscalYear_(),rows:rows_(s).flatMap((r,i)=>{
     if(r[0]==='')return [];
     const project=readProject_(book,r);
     if(project.status!=='อนุมัติแล้ว'&&budgetKey_(project.items)!==budgetKey_(JSON.parse(r[10]||'[]'))){
@@ -114,7 +117,7 @@ function submit_(book,p){
   if(!p||!p.name||!Array.isArray(p.items)||!p.items.length)throw Error('ข้อมูลโครงการไม่ครบ');
   const s=overview_(book),id=nextId_(s),items=p.items.map(it=>({name:String(it.name),activityName:String(it.activityName||''),factors:it.factors,total:amount_(it.total)}));
   const total=items.reduce((n,it)=>n+it.total,0),title=detail_(book,p,id,items);
-  s.appendRow([id,new Date(),p.name,p.type,p.objectives,p.target,p.period,p.proposer,p.department,total,JSON.stringify(items),p.notes||'','รออนุมัติ',title,'','','','','',budgetKey_(items),p.proposerEmail||'',JSON.stringify(items)]);
+  s.appendRow([id,new Date(),p.name,p.type,p.objectives,p.target,p.period,p.proposer,p.department,total,JSON.stringify(items),p.notes||'','รออนุมัติ',title,'','','','','',budgetKey_(items),p.proposerEmail||'',JSON.stringify(items),'','','','',fiscalYear_()]);
   s.getRange(s.getLastRow(),1).setNumberFormat('@').setValue(id);
   s.getRange(s.getLastRow(),2).setNumberFormat('dd/MM/yyyy HH:mm:ss');
   linkProjectName_(book,s,s.getLastRow(),p.name,title);

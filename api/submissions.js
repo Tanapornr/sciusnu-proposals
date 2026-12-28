@@ -132,16 +132,24 @@ module.exports = async (req, res) => {
         return reply(res, 200, { rows: (await bridge('publicList')).rows });
       }
       if (!isAdmin(req)) return reply(res, 401, { error: 'กรุณาเข้าสู่ระบบผู้ดูแล' });
-      if (process.env.APPS_SCRIPT_URL) return reply(res, 200, { rows: (await bridge('list')).rows });
+      if (process.env.APPS_SCRIPT_URL) {
+        const data = await bridge('list');
+        return reply(res, 200, { rows: data.rows, currentFiscalYear: data.currentFiscalYear });
+      }
       const data = await values(SUMMARY, 'A:N');
       const rows = (data.values || []).slice(1).map(row => ({
         id: row[0], submittedAt: row[1], name: row[2], type: row[3], objectives: row[4], target: row[5], period: row[6], proposer: row[7], department: row[8], total: Number(row[9] || 0), items: JSON.parse(row[10] || '[]'), notes: row[11], status: row[12], tabName: row[13]
       }));
-      return reply(res, 200, { rows });
+      return reply(res, 200, { rows, currentFiscalYear: 2570 });
     }
     if (req.method === 'PATCH') {
       if (!isAdmin(req)) return reply(res, 401, { error: 'กรุณาเข้าสู่ระบบผู้ดูแล' });
       const body = req.body || {};
+      if (req.query.action === 'fiscalYear') {
+        const year = Number(body.year);
+        if (!Number.isInteger(year) || year < 2570 || year > 2600) return reply(res, 400, { error: 'ปีงบประมาณไม่ถูกต้อง' });
+        return reply(res, 200, await bridge('fiscalYear', { year }));
+      }
       if (req.query.action === 'progress') {
         const status = text(body.progressStatus, 80);
         if (!['ยังไม่ถึงระยะเวลาดำเนินการ','ขออนุมัติโครงการแล้ว','อยู่ในระหว่างดำเนินการ','สิ้นสุดโครงการแล้ว'].includes(status)) return reply(res, 400, { error: 'สถานะดำเนินงานไม่ถูกต้อง' });
