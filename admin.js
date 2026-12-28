@@ -287,11 +287,13 @@ async function renderResponsibilities(projects){
   try{
     responsibilityPeople ||= await fetch('/proposers.json').then(response=>response.json());
     projects.slice().sort((a,b)=>String(a.id).localeCompare(String(b.id),'th',{numeric:true})).forEach(project=>{
-      const row=document.createElement('tr');
-      row.innerHTML='<td>'+escapeHtml(project.id)+'</td><td>'+escapeHtml(project.name)+'</td><td>'+escapeHtml(project.proposer)+'</td>';
+      const card=document.createElement('article');card.className='responsibility-project';
+      card.innerHTML='<div class="responsibility-head"><span>โครงการ '+escapeHtml(project.id)+'</span><h3>'+escapeHtml(project.name)+'</h3></div><p class="responsibility-main"><span>ผู้รับผิดชอบหลัก</span><strong>'+escapeHtml(project.proposer)+'</strong></p><div class="responsibility-inputs"></div>';
+      const fields=card.querySelector('.responsibility-inputs');
       const inputs=[];
       for(let index=0;index<4;index++){
-        const cell=document.createElement('td'),input=document.createElement('input'),list=document.createElement('datalist');
+        const label=document.createElement('label'),input=document.createElement('input'),list=document.createElement('datalist');
+        label.textContent='ผู้ร่วมรับผิดชอบ '+(index+1);
         list.id='responsible-'+project.id+'-'+index;
         input.setAttribute('list',list.id);input.setAttribute('aria-label','ผู้ร่วมรับผิดชอบ '+(index+1));input.placeholder='พิมพ์ชื่ออย่างน้อย 3 ตัวอักษร';input.autocomplete='off';input.value=project.assistants?.[index]||'';
         input.oninput=()=>{
@@ -301,9 +303,9 @@ async function renderResponsibilities(projects){
             const option=document.createElement('option');option.value=person.name;list.append(option);
           });
         };
-        inputs.push(input);cell.append(input,list);row.append(cell);
+        inputs.push(input);label.append(input,list);fields.append(label);
       }
-      const cell=document.createElement('td'),button=document.createElement('button');
+      const actions=document.createElement('div'),button=document.createElement('button');actions.className='responsibility-actions';
       button.textContent='บันทึก';button.type='button';
       button.onclick=async()=>{
         const assistants=inputs.map(input=>input.value.trim());
@@ -316,7 +318,7 @@ async function renderResponsibilities(projects){
         }catch(error){$('#responsibilityStatus').textContent=error.message}
         finally{button.disabled=false}
       };
-      cell.append(button);row.append(cell);host.append(row);
+      actions.append(button);card.append(actions);host.append(card);
     });
   }catch(error){$('#responsibilityStatus').textContent='โหลดรายชื่อไม่สำเร็จ '+error.message}
 }
