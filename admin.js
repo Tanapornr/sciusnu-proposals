@@ -312,9 +312,9 @@ async function renderResponsibilities(projects){
         if(assistants.some(name=>name&&!responsibilityPeople.some(person=>person.name===name))){$('#responsibilityStatus').textContent='กรุณาเลือกชื่อจากรายการค้นหา';return;}
         button.disabled=true;
         try{
-          await api('/api/submissions?action=responsibilities','PATCH',{id:project.id,assistants,previous:JSON.stringify(project.assistants||[])});
+          const result=await api('/api/submissions?action=responsibilities','PATCH',{id:project.id,assistants,previous:JSON.stringify(project.assistants||[])});
           project.assistants=assistants;
-          $('#responsibilityStatus').textContent='บันทึกผู้ร่วมรับผิดชอบโครงการ '+project.id+' เรียบร้อยแล้ว';
+          $('#responsibilityStatus').textContent='บันทึกผู้ร่วมรับผิดชอบโครงการ '+project.id+' เรียบร้อยแล้ว · '+(result.collaborators?.status||'ยังไม่มีการแจ้งอีเมล')+(result.collaborators?.sent?' '+result.collaborators.sent+' คน':'')+(result.collaborators?.warning?' · '+result.collaborators.warning:'');
         }catch(error){$('#responsibilityStatus').textContent=error.message}
         finally{button.disabled=false}
       };

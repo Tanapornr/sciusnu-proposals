@@ -1,6 +1,7 @@
 const SHEET_ID='1ivUPdP_ktsbN5tIJenM7MQ5gWtWfSJW7GFzwUjMMMI8',OVERVIEW='ภาพรวมโครงการ';
-const HEADERS=['รหัสโครงการ','วันที่ส่ง','ชื่อโครงการ','ประเภท','วัตถุประสงค์','กลุ่มเป้าหมาย','ระยะเวลาดำเนินงาน','ผู้เสนอโครงการ','การจัดโครงการ','งบประมาณรวม','รายละเอียดค่าใช้จ่าย JSON','หมายเหตุ','สถานะ','แท็บรายละเอียด','แก้ไขโดย','แก้ไขเมื่อ','อนุมัติโดย','อนุมัติเมื่อ','อีเมลแจ้งผล','ลายนิ้วมืองบตั้งต้น','อีเมลผู้เสนอ','รายการที่เสนอเดิม JSON','ผู้ร่วมรับผิดชอบ JSON','สถานะดำเนินงาน','ยอดเบิกจ่าย'];
+const HEADERS=['รหัสโครงการ','วันที่ส่ง','ชื่อโครงการ','ประเภท','วัตถุประสงค์','กลุ่มเป้าหมาย','ระยะเวลาดำเนินงาน','ผู้เสนอโครงการ','การจัดโครงการ','งบประมาณรวม','รายละเอียดค่าใช้จ่าย JSON','หมายเหตุ','สถานะ','แท็บรายละเอียด','แก้ไขโดย','แก้ไขเมื่อ','อนุมัติโดย','อนุมัติเมื่อ','อีเมลแจ้งผล','ลายนิ้วมืองบตั้งต้น','อีเมลผู้เสนอ','รายการที่เสนอเดิม JSON','ผู้ร่วมรับผิดชอบ JSON','สถานะดำเนินงาน','ยอดเบิกจ่าย','ผู้ร่วมที่แจ้งแล้ว JSON'];
 const PROGRESS_STATUSES=['ยังไม่ถึงระยะเวลาดำเนินการ','ขออนุมัติโครงการแล้ว','อยู่ในระหว่างดำเนินการ','สิ้นสุดโครงการแล้ว'];
+const COLLABORATOR_EMAILS_ENABLED=false;
 function json_(x){return ContentService.createTextOutput(JSON.stringify(x)).setMimeType(ContentService.MimeType.JSON)}
 function doPost(e){
   try{
@@ -175,7 +176,8 @@ function review_(book,q){
     return {approved:true,emailSent:false,emailWarning:mailError_(error),project:latest()};
   }
   s.getRange(i+2,19).setValue('ส่งแล้ว');
-  return {approved:true,emailSent:true,project:latest()};
+  const collaborators=notifyCollaborators_(book,s,i+2,latest(),q.contacts||[]);
+  return {approved:true,emailSent:true,collaborators,project:latest()};
 }
 function mailError_(error){
   const message=String(error.message||error);
@@ -188,7 +190,7 @@ function mailError_(error){
 function authorizeProject(){
   ScriptApp.requireAllScopes(ScriptApp.AuthMode.FULL);
 }
-function sendPdf_(p,id,items,total,approved,preview){
+function sendPdf_(p,id,items,total,approved,preview,returnOnly){
   const doc=DocumentApp.create('แบบเสนอโครงการ '+id+' '+p.name);
   try{
   const body=doc.getBody();body.clear();
@@ -258,6 +260,7 @@ function sendPdf_(p,id,items,total,approved,preview){
   doc.saveAndClose();
   const pdf=doc.getAs('application/pdf').setName('แบบเสนอโครงการ-'+id+'.pdf');
   if(preview){const file=DriveApp.createFile(pdf);console.log(file.getUrl());return file.getUrl()}
+  if(returnOnly)return pdf;
   const subject=approved?'อนุมัติและปรับงบประมาณโครงการ วมว. เลขที่ '+id:'เสนอโครงการ วมว. เลขที่ '+id;
   const message=approved?'โครงการ '+p.name+' ได้รับการอนุมัติและปรับงบประมาณเรียบร้อยแล้ว แนบเอกสาร PDF ฉบับปรับปรุงมาด้วย':'ขอเสนอโครงการ '+p.name;
   sendProjectMail_(p,id,total,message,pdf,subject);
@@ -292,6 +295,34 @@ function sendProjectMail_(p,id,total,message,pdf,subject){
       htmlBody:html.replace('<h2 style=', '<p style="margin:0 0 16px;line-height:1.8">'+greeting+'</p><h2 style=')
     });
   });
+}
+
+function collaboratorMailHtml_(p,recipient){
+  const esc=htmlEscape_, names=(p.assistants||[]).filter(Boolean);
+  const people=names.map(name=>'<li style="padding:5px 0">'+esc(name)+'</li>').join('');
+  return '<div style="background:#f7f5f2;padding:28px 12px;font-family:Tahoma,Arial,sans-serif;color:#302b28"><table role="presentation" style="max-width:620px;width:100%;margin:auto;background:#fff;border:1px solid #eadfd5;border-radius:16px;border-collapse:separate;overflow:hidden" cellpadding="0" cellspacing="0"><tr><td style="background:#302b28;color:#fff;padding:24px 28px"><div style="color:#ffb47f;font-size:13px">SCIUS NU · ศูนย์มหาวิทยาลัยนเรศวร</div><h1 style="margin:9px 0 0;font-size:22px">แจ้งผู้ร่วมรับผิดชอบโครงการ</h1></td></tr><tr><td style="padding:28px"><p style="margin:0 0 16px">เรียน '+esc(recipient)+'</p><p style="line-height:1.8">ท่านได้รับการระบุเป็นผู้ร่วมรับผิดชอบโครงการที่ได้รับอนุมัติแล้ว รายละเอียดดังนี้</p><div style="background:#fff2e8;border-left:4px solid #e9631a;padding:16px 20px;margin:18px 0"><div style="font-size:13px;color:#92532b">โครงการเลขที่ '+esc(p.id)+'</div><h2 style="margin:5px 0 12px;font-size:20px;line-height:1.5">'+esc(p.name)+'</h2><div style="font-size:13px;color:#765e4d">งบประมาณที่อนุมัติ</div><strong style="font-size:24px;color:#a94812">'+moneyPdf_(p.total)+' บาท</strong></div><table role="presentation" style="width:100%;font-size:14px;line-height:1.7" cellpadding="5" cellspacing="0"><tr><td style="color:#7a6a5c;width:145px;vertical-align:top">ผู้รับผิดชอบหลัก</td><td>'+esc(p.proposer)+'</td></tr><tr><td style="color:#7a6a5c;vertical-align:top">ระยะเวลาดำเนินการ</td><td>'+esc(p.period)+'</td></tr></table><div style="border-top:1px solid #eee3d8;margin-top:18px;padding-top:16px"><strong>ผู้ร่วมรับผิดชอบทั้งหมด</strong><ol style="margin:8px 0 0;padding-left:24px;line-height:1.6">'+people+'</ol></div><div style="background:#f6f2ee;border-radius:10px;padding:13px 16px;margin-top:22px;font-size:13px">📎 แนบไฟล์ PDF แบบเสนอโครงการฉบับที่อนุมัติแล้ว</div></td></tr><tr><td style="border-top:1px solid #eee5dc;padding:16px 28px;color:#8d8176;font-size:12px">ระบบเสนอโครงการ วมว. · SCIUS NU</td></tr></table></div>';
+}
+function notifyCollaborators_(book,summary,sheetRow,project,contacts){
+  const names=[...new Set((project.assistants||[]).filter(Boolean))];
+  if(project.status!=='อนุมัติแล้ว')return {status:'รออนุมัติโครงการ',sent:0};
+  if(!COLLABORATOR_EMAILS_ENABLED)return {status:'โหมดทดสอบ ยังไม่ส่งอีเมล',sent:0};
+  const cell=summary.getRange(sheetRow,26),notified=cell.getValue()?JSON.parse(cell.getValue()):[];
+  const pending=names.filter(name=>!notified.includes(name));
+  if(!pending.length)return {status:'ไม่มีผู้ร่วมรายใหม่',sent:0};
+  const pdf=sendPdf_(project,project.id,project.items,project.total,true,false,true);
+  let sent=0,warning='';
+  for(const name of pending){
+    const email=contacts.find(person=>person.name===name)?.email;
+    if(!email){warning='ไม่พบอีเมลของ '+name;continue}
+    try{
+      MailApp.sendEmail({to:email,subject:'แจ้งการเป็นผู้ร่วมรับผิดชอบโครงการ วมว. เลขที่ '+project.id,
+        body:'เรียน '+name+'\n\nท่านเป็นผู้ร่วมรับผิดชอบโครงการ '+project.name+'\nผู้รับผิดชอบหลัก '+project.proposer+'\nผู้ร่วมรับผิดชอบทั้งหมด '+names.join(', ')+'\nงบประมาณที่อนุมัติ '+moneyPdf_(project.total)+' บาท\nแนบแบบเสนอโครงการ PDF ฉบับอนุมัติ',
+        htmlBody:collaboratorMailHtml_(project,name),attachments:[pdf]});
+      notified.push(name);sent++;
+    }catch(error){warning=mailError_(error);break}
+  }
+  cell.setValue(JSON.stringify(notified));
+  return {status:warning?'ส่งบางส่วน':'ส่งแล้ว',sent,warning};
 }
 
 function organizeProjectSheets(){
@@ -398,8 +429,11 @@ function responsibilities_(book,q){
   if(new Set(names).size!==names.length||names.includes(row[7]))throw Error('รายชื่อผู้รับผิดชอบซ้ำกัน');
   summary.getRange(index+2,23).setValue(JSON.stringify(q.assistants));
   summary.getRange(index+2,15,1,2).setValues([[q.actor,new Date().toISOString()]]);
+  const notified=row[25]?JSON.parse(row[25]):[];
+  summary.getRange(index+2,26).setValue(JSON.stringify(notified.filter(name=>names.includes(name))));
   syncResponsibilities_(book);SpreadsheetApp.flush();
-  return {assistants:q.assistants};
+  const updated=readProject_(book,summary.getRange(index+2,1,1,HEADERS.length).getValues()[0]);
+  return {assistants:q.assistants,collaborators:notifyCollaborators_(book,summary,index+2,updated,q.contacts||[])};
 }
 function setupResponsibilities(){
   const book=SpreadsheetApp.openById(SHEET_ID);
