@@ -11,12 +11,12 @@ async function loadSummary(){
     $('#remaining').textContent=amount(totals.budget-totals.disbursed)+' บาท';
     $('#remaining').classList.toggle('budget-negative',totals.budget<totals.disbursed);
     $('#remaining').classList.toggle('budget-positive',totals.budget>=totals.disbursed);
-    $('#totalBudget').textContent=amount(totals.budget);$('#totalDisbursed').textContent=amount(totals.disbursed);$('#totalRemaining').textContent=amount(totals.budget-totals.disbursed);
-    $('#summaryRows').innerHTML=rows.map(p=>{
+    $('#summaryCards').innerHTML=rows.map(p=>{
       const balance=Number(p.budget||0)-Number(p.disbursed||0);
-      return '<tr><td class="summary-id">'+esc(p.id)+'</td><td class="summary-name">'+esc(p.name)+'</td><td class="right">'+amount(p.budget)+'</td><td>'+esc(p.proposer)+'</td><td>'+((p.assistants||[]).filter(Boolean).map(esc).join('<br>')||'<span class="muted">—</span>')+'</td><td>'+esc(p.period||'—')+'</td><td><span class="progress-pill">'+esc(p.progressStatus)+'</span></td><td class="right">'+amount(p.disbursed)+'</td><td class="right '+(balance<0?'budget-negative':'budget-positive')+'">'+amount(balance)+'</td></tr>';
-    }).join('');
-    $('#summaryStatus').textContent=rows.length?'':'ยังไม่มีโครงการ';
+      const helpers=(p.assistants||[]).filter(Boolean);
+      return '<article class="summary-project"><div class="summary-project-head"><div><span class="summary-id">โครงการ '+esc(p.id)+'</span><h3>'+esc(p.name)+'</h3></div><span class="progress-pill">'+esc(p.progressStatus)+'</span></div><div class="summary-project-info"><div><span>ผู้รับผิดชอบหลัก</span><strong>'+esc(p.proposer)+'</strong></div><div><span>ระยะเวลาดำเนินการ</span><strong>'+esc(p.period||'—')+'</strong></div><div class="summary-helpers"><span>ผู้ร่วมรับผิดชอบ</span>'+(helpers.length?'<ul>'+helpers.map(name=>'<li>'+esc(name)+'</li>').join('')+'</ul>':'<strong class="muted">ยังไม่ระบุ</strong>')+'</div></div><div class="summary-project-money"><div><span>งบประมาณ</span><strong>'+amount(p.budget)+'</strong></div><div><span>เบิกจ่าย</span><strong>'+amount(p.disbursed)+'</strong></div><div><span>คงเหลือ</span><strong class="'+(balance<0?'budget-negative':'budget-positive')+'">'+amount(balance)+'</strong></div></div></article>';
+    }).join('') || '<div class="summary-empty">ยังไม่มีโครงการที่ได้รับอนุมัติ</div>';
+    $('#summaryStatus').textContent='';
   }catch(error){$('#summaryStatus').textContent=error.message}
 }
 loadSummary();

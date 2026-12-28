@@ -52,7 +52,7 @@ function readProject_(book,r){
   const version=Utilities.base64EncodeWebSafe(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256,JSON.stringify([budgetKey_(items),status,r[2],r[4],r[5],r[6],r[11]])));
   return {id:String(r[0]).padStart(2,'0'),submittedAt:r[1],name:r[2],type:r[3],objectives:r[4],target:r[5],period:r[6],proposer:r[7],department:r[8],total,items,notes:r[11],status,tabName:r[13],editedBy:r[14],editedAt:r[15],approvedBy:r[16],approvedAt:r[17],emailStatus:r[18],originalItems:r[21]?JSON.parse(r[21]):null,assistants:r[22]?JSON.parse(r[22]):[],progressStatus:PROGRESS_STATUSES.includes(r[23])?r[23]:PROGRESS_STATUSES[0],disbursed:Number(r[24])||0,version};
 }
-function publicList_(book){return {rows:rows_(overview_(book)).filter(r=>r[0]!=='').map(r=>({id:String(r[0]).padStart(2,'0'),name:r[2],budget:Number(r[9])||0,proposer:r[7],assistants:r[22]?JSON.parse(r[22]):[],period:r[6],progressStatus:PROGRESS_STATUSES.includes(r[23])?r[23]:PROGRESS_STATUSES[0],disbursed:Number(r[24])||0})).sort((a,b)=>Number(a.id)-Number(b.id))}}
+function publicList_(book){return {rows:rows_(overview_(book)).filter(r=>r[0]!==''&&r[12]==='อนุมัติแล้ว').map(r=>({id:String(r[0]).padStart(2,'0'),name:r[2],budget:Number(r[9])||0,proposer:r[7],assistants:r[22]?JSON.parse(r[22]):[],period:r[6],progressStatus:PROGRESS_STATUSES.includes(r[23])?r[23]:PROGRESS_STATUSES[0],disbursed:Number(r[24])||0})).sort((a,b)=>Number(a.id)-Number(b.id))}}
 function progress_(book,q){
   const s=overview_(book),records=rows_(s),index=records.findIndex(r=>String(r[0]).padStart(2,'0')===q.id);
   if(index<0)throw Error('ไม่พบโครงการ');
