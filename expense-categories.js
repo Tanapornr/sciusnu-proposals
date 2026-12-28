@@ -1,6 +1,7 @@
 const categories = {
   speaker: { title: 'ค่าวิทยากร', quantity: 'จำนวนคน', time: 'จำนวนชั่วโมง', minutes: true, rate: 'อัตรา (บาท/คน/ชั่วโมง)', unit: 'คน', timeUnit: 'ชั่วโมง' },
   speakerMeal: { title: 'ค่าเลี้ยงรับรอง', quantity: 'จำนวนคน', rate: 'อัตรา (บาท/คน)', unit: 'คน', defaultRate: 300 },
+  souvenir: { title: 'ค่าของที่ระลึก', quantity: 'จำนวนคน', rate: 'อัตรา (บาท/คน)', unit: 'คน', defaultRate: 2000 },
   speakerTravel: { title: 'ค่าเดินทางวิทยากร', quantity: 'ระยะทาง (กิโลเมตร)', rate: 'อัตรา (บาท/กิโลเมตร)', unit: 'กิโลเมตร' },
   meeting: { title: 'ค่าเบี้ยประชุม', quantity: 'จำนวนคน', time: 'จำนวนครั้ง', rate: 'อัตรา (บาท/คน/ครั้ง)', unit: 'คน', timeUnit: 'ครั้ง' },
   allowance: { title: 'ค่าเบี้ยเลี้ยง', quantity: 'จำนวนคน', time: 'จำนวนวัน', rate: 'อัตรา (บาท/คน/วัน)', unit: 'คน', timeUnit: 'วัน', defaultRate: 240 },
@@ -20,6 +21,7 @@ const categories = {
 };
 
 function expenseType(item) {
+  if(item.category === 'souvenir' && item.souvenirUnit === 'place') return {...categories.souvenir,quantity:'จำนวนสถานที่',rate:'อัตรา (บาท/สถานที่)',unit:'สถานที่'};
   if(item.category === 'overtime' && item.dayType === 'holiday') return {...categories.overtime,rate:'อัตรา (บาท/คน/วัน · วันเสาร์–อาทิตย์/วันหยุดนักขัตฤกษ์)',defaultRate:420};
   if(item.category !== 'allowance' || item.billingUnit !== 'meal') return categories[item.category];
   return {...categories[item.category], time:'จำนวนมื้อ', timeUnit:'มื้อ', days:false, rate:'อัตรา (บาท/คน/มื้อ)', defaultRate:80};

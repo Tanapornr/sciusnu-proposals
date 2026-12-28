@@ -123,12 +123,13 @@ function showDetail(project, editing = false) {
   const multi = project.department === 'โครงการจัดหลายกิจกรรม' || project.items.some(item => item.activityName);
   const draft = structuredClone(project.items);
   draft.forEach(item => {
-    item.category = Object.keys(categories).find(key => categories[key].title === item.name) || '';
+    item.category = Object.keys(categories).find(key => categories[key].title === item.name) || (String(item.name).startsWith(categories.souvenir.title) ? 'souvenir' : '');
     if(item.category === 'overtime') item.dayType = item.factors.some(f=>f.unit.includes('นักขัตฤกษ์')) ? 'holiday' : 'weekday';
     if(item.category === 'allowance') item.billingUnit = item.factors.some(f => f.unit === 'มื้อ' || f.unit === 'มื้อ/วัน' || f.unit === 'บาท/คน/มื้อ') ? 'meal' : 'day';
+    if(item.category === 'souvenir') item.souvenirUnit = item.factors.some(f => f.unit === 'สถานที่') ? 'place' : 'person';
   });
-  const categoryFactors = (key, billingUnit = 'day', dayType = 'weekday') => {
-    const type = expenseType({category:key,billingUnit,dayType}), factors = [];
+  const categoryFactors = (key, billingUnit = 'day', dayType = 'weekday', souvenirUnit = 'person') => {
+    const type = expenseType({category:key,billingUnit,dayType,souvenirUnit}), factors = [];
     if (type.quantity) factors.push({ quantity: '', unit: type.unit });
     if (type.time) factors.push({ quantity: '', unit: type.timeUnit });
     if (type.days) factors.push({ quantity: '', unit: 'วัน' });
@@ -206,6 +207,7 @@ function showDetail(project, editing = false) {
     $('#expenses').innerHTML = draft.map((item, index) => {
       const dayChoice = editable && item.category === 'overtime' ? '<label>ประเภทวัน<select data-day-type><option value="weekday" '+(item.dayType!=='holiday'?'selected':'')+'>วันธรรมดา</option><option value="holiday" '+(item.dayType==='holiday'?'selected':'')+'>วันเสาร์–อาทิตย์/วันหยุดนักขัตฤกษ์</option></select></label>' : '';
       const billing = editable && item.category === 'allowance' ? '<label>หน่วยคำนวณ<select data-billing><option value="day" '+(item.billingUnit!=='meal'?'selected':'')+'>วัน</option><option value="meal" '+(item.billingUnit==='meal'?'selected':'')+'>มื้อ</option></select></label>' : '';
+      const souvenir = editable && item.category === 'souvenir' ? '<label>คิดตาม<select data-souvenir-unit><option value="person" '+(item.souvenirUnit!=='place'?'selected':'')+'>คน</option><option value="place" '+(item.souvenirUnit==='place'?'selected':'')+'>สถานที่</option></select></label>' : '';
       const names = [['activityName', 'ชื่อกิจกรรม', 150], ['name', 'ชื่อรายการค่าใช้จ่าย', 300]];
       const nameCells = names.filter(([field]) => field !== 'activityName' || multi).map(([field, label, max]) =>
         '<td>' + (editable ? (field === 'name' ? '<select aria-label="ประเภทรายการ" data-category><option value="">เลือกประเภทค่าใช้จ่าย</option>' + Object.entries(categories).map(([key,type]) => '<option value="'+key+'" '+(item.category===key?'selected':'')+'>'+escapeHtml(type.title)+'</option>').join('')+'</select>' : '') + input(label, field, item[field], 'required maxlength="' + max + '"') : (field === 'name' ? expenseName(item[field]) : escapeHtml(item[field]))) + '</td>').join('');
@@ -215,7 +217,7 @@ function showDetail(project, editing = false) {
         '<label class="expense-factor" data-factor="' + position + '"><span>' + escapeHtml(factor.unit) + '</span>' +
         input('จำนวน '+factor.unit, 'quantity', factor.quantity, 'type="number" required min="0" step="any"') + '</label>').join('')
         : item.factors.map(factor => escapeHtml(numberText(factor.quantity) + ' ' + factor.unit)).join(' × ');
-      return '<tr class="admin-budget-row" data-row="' + index + '"><td class="admin-row-number">' + (index + 1) + '</td>' + nameCells + '<td class="admin-calculation">' + dayChoice + billing + factors
+      return '<tr class="admin-budget-row" data-row="' + index + '"><td class="admin-row-number">' + (index + 1) + '</td>' + nameCells + '<td class="admin-calculation">' + dayChoice + billing + souvenir + factors
         + '</td><td class="right" data-total="' + index + '"></td>'
         + (editable ? '<td class="admin-remove"><button type="button" class="danger" data-action="removeItem" aria-label="ลบรายการ">×</button></td>' : '') + '</tr>';
     }).join('');
@@ -237,6 +239,16 @@ function showDetail(project, editing = false) {
       const people = item.factors[0].quantity;
       item.factors = categoryFactors(item.category, item.billingUnit);
       item.factors[0].quantity = people;
+      dirty = true; renderItems(); return;
+    }
+    if(event.target.hasAttribute('data-souvenir-unit')) {
+      const item = draft[Number(event.target.closest('[data-row]').dataset.row)];
+      const quantity = item.factors[0].quantity;
+      const rate = item.factors.at(-1).quantity;
+      item.souvenirUnit = event.target.value;
+      item.factors = categoryFactors('souvenir', 'day', 'weekday', item.souvenirUnit);
+      item.factors[0].quantity = quantity;
+      item.factors[1].quantity = rate;
       dirty = true; renderItems(); return;
     }
     if (!event.target.hasAttribute('data-category') || !event.target.value) return;
