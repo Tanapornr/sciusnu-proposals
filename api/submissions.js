@@ -127,6 +127,10 @@ module.exports = async (req, res) => {
       return reply(res, 200, { ok: true });
     }
     if (req.method === 'GET') {
+      if (req.query.action === 'public') {
+        if (!process.env.APPS_SCRIPT_URL) return reply(res, 503, { error: 'ยังไม่ได้ตั้งค่าการเชื่อมต่อข้อมูล' });
+        return reply(res, 200, { rows: (await bridge('publicList')).rows });
+      }
       if (!isAdmin(req)) return reply(res, 401, { error: 'กรุณาเข้าสู่ระบบผู้ดูแล' });
       if (process.env.APPS_SCRIPT_URL) return reply(res, 200, { rows: (await bridge('list')).rows });
       const data = await values(SUMMARY, 'A:N');
@@ -138,6 +142,13 @@ module.exports = async (req, res) => {
     if (req.method === 'PATCH') {
       if (!isAdmin(req)) return reply(res, 401, { error: 'กรุณาเข้าสู่ระบบผู้ดูแล' });
       const body = req.body || {};
+      if (req.query.action === 'progress') {
+        const status = text(body.progressStatus, 80);
+        if (!['ยังไม่ถึงระยะเวลาดำเนินการ','ขออนุมัติโครงการแล้ว','อยู่ในระหว่างดำเนินการ','สิ้นสุดโครงการแล้ว'].includes(status)) return reply(res, 400, { error: 'สถานะดำเนินงานไม่ถูกต้อง' });
+        const amount = Number(body.disbursed);
+        if (!Number.isFinite(amount) || amount < 0 || amount > 1e12 || !Number.isInteger(amount * 100)) return reply(res, 400, { error: 'ยอดเบิกจ่ายไม่ถูกต้อง' });
+        return reply(res, 200, await bridge('progress', { id: text(body.id, 80), progressStatus: status, disbursed: amount, previousStatus: text(body.previousStatus, 80), previousDisbursed: Number(body.previousDisbursed), actor: text(process.env.ADMIN_DISPLAY_NAME, 100) || 'แอดมิน' }));
+      }
       if(req.query.action==='responsibilities'){
         const assistants=Array.isArray(body.assistants)?body.assistants.map(name=>text(name,200)):[];
         if(assistants.length!==4||assistants.some(name=>name&&!proposers.some(person=>person.name===name)))return reply(res,400,{error:'กรุณาเลือกผู้ร่วมรับผิดชอบจากรายชื่อ'});

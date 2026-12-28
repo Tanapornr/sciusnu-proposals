@@ -1,5 +1,6 @@
 const SHEET_ID='1ivUPdP_ktsbN5tIJenM7MQ5gWtWfSJW7GFzwUjMMMI8',OVERVIEW='ภาพรวมโครงการ';
-const HEADERS=['รหัสโครงการ','วันที่ส่ง','ชื่อโครงการ','ประเภท','วัตถุประสงค์','กลุ่มเป้าหมาย','ระยะเวลาดำเนินงาน','ผู้เสนอโครงการ','การจัดโครงการ','งบประมาณรวม','รายละเอียดค่าใช้จ่าย JSON','หมายเหตุ','สถานะ','แท็บรายละเอียด','แก้ไขโดย','แก้ไขเมื่อ','อนุมัติโดย','อนุมัติเมื่อ','อีเมลแจ้งผล','ลายนิ้วมืองบตั้งต้น','อีเมลผู้เสนอ','รายการที่เสนอเดิม JSON','ผู้ร่วมรับผิดชอบ JSON'];
+const HEADERS=['รหัสโครงการ','วันที่ส่ง','ชื่อโครงการ','ประเภท','วัตถุประสงค์','กลุ่มเป้าหมาย','ระยะเวลาดำเนินงาน','ผู้เสนอโครงการ','การจัดโครงการ','งบประมาณรวม','รายละเอียดค่าใช้จ่าย JSON','หมายเหตุ','สถานะ','แท็บรายละเอียด','แก้ไขโดย','แก้ไขเมื่อ','อนุมัติโดย','อนุมัติเมื่อ','อีเมลแจ้งผล','ลายนิ้วมืองบตั้งต้น','อีเมลผู้เสนอ','รายการที่เสนอเดิม JSON','ผู้ร่วมรับผิดชอบ JSON','สถานะดำเนินงาน','ยอดเบิกจ่าย'];
+const PROGRESS_STATUSES=['ยังไม่ถึงระยะเวลาดำเนินการ','ขออนุมัติโครงการแล้ว','อยู่ในระหว่างดำเนินการ','สิ้นสุดโครงการแล้ว'];
 function json_(x){return ContentService.createTextOutput(JSON.stringify(x)).setMimeType(ContentService.MimeType.JSON)}
 function doPost(e){
   try{
@@ -7,7 +8,7 @@ function doPost(e){
     if(!key||q.token!==key)throw Error('ไม่ได้รับอนุญาตให้เชื่อมต่อชีต');
     const book=SpreadsheetApp.openById(SHEET_ID),lock=LockService.getScriptLock();lock.waitLock(30000);
     try{
-      const result=q.action==='list'?list_(book):q.action==='submit'?submit_(book,q.proposal):q.action==='review'?review_(book,q):q.action==='responsibilities'?responsibilities_(book,q):null;
+      const result=q.action==='list'?list_(book):q.action==='publicList'?publicList_(book):q.action==='submit'?submit_(book,q.proposal):q.action==='review'?review_(book,q):q.action==='responsibilities'?responsibilities_(book,q):q.action==='progress'?progress_(book,q):null;
       if(!result)throw Error('คำสั่งไม่ถูกต้อง');
       return json_({ok:true,...result});
     }finally{try{SpreadsheetApp.flush()}finally{lock.releaseLock()}}
@@ -20,11 +21,7 @@ function overview_(book){
 function rows_(s){return s.getLastRow()<2?[]:s.getRange(2,1,s.getLastRow()-1,HEADERS.length).getValues()}
 function amount_(v){const n=Number(v);if(!Number.isFinite(n)||n<0||n>1e12)throw Error('จำนวนเงินไม่ถูกต้อง');return n}
 function nextId_(s){const n=rows_(s).reduce((m,r)=>/^\d+$/.test(String(r[0]))?Math.max(m,Number(r[0])):m,0);return String(n+1).padStart(2,'0')}
-function title_(book,name,id){
-  const base=String(name).replaceAll('[',' ').replaceAll(']',' ').replaceAll(':',' ').replaceAll('*',' ').replaceAll('?',' ').replaceAll('/',' ').replaceAll('\\',' ').trim().slice(0,90)||'โครงการ';
-  const title=String(id).padStart(2,'0')+' - '+base;
-  return title.slice(0,100);
-}
+function title_(book,name,id){return 'โครงการ '+String(id).padStart(2,'0')}
 function calc_(item){return(item.factors||[]).map(f=>Number(f.quantity).toLocaleString('th-TH',{maximumFractionDigits:10})+' '+f.unit).join(' × ')}
 function budgetKey_(items){
   const data=items.map(it=>[it.name,it.activityName||'',it.factors.map(f=>[Number(f.quantity),f.unit]),Number(it.total)]);
@@ -53,7 +50,21 @@ function readProject_(book,r){
   const total=items.reduce((sum,it)=>sum+Number(it.total),0);
   const status=approved?'อนุมัติแล้ว':'รออนุมัติ';
   const version=Utilities.base64EncodeWebSafe(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256,JSON.stringify([budgetKey_(items),status,r[2],r[4],r[5],r[6],r[11]])));
-  return {id:String(r[0]).padStart(2,'0'),submittedAt:r[1],name:r[2],type:r[3],objectives:r[4],target:r[5],period:r[6],proposer:r[7],department:r[8],total,items,notes:r[11],status,tabName:r[13],editedBy:r[14],editedAt:r[15],approvedBy:r[16],approvedAt:r[17],emailStatus:r[18],originalItems:r[21]?JSON.parse(r[21]):null,assistants:r[22]?JSON.parse(r[22]):[],version};
+  return {id:String(r[0]).padStart(2,'0'),submittedAt:r[1],name:r[2],type:r[3],objectives:r[4],target:r[5],period:r[6],proposer:r[7],department:r[8],total,items,notes:r[11],status,tabName:r[13],editedBy:r[14],editedAt:r[15],approvedBy:r[16],approvedAt:r[17],emailStatus:r[18],originalItems:r[21]?JSON.parse(r[21]):null,assistants:r[22]?JSON.parse(r[22]):[],progressStatus:PROGRESS_STATUSES.includes(r[23])?r[23]:PROGRESS_STATUSES[0],disbursed:Number(r[24])||0,version};
+}
+function publicList_(book){return {rows:rows_(overview_(book)).filter(r=>r[0]!=='').map(r=>({id:String(r[0]).padStart(2,'0'),name:r[2],budget:Number(r[9])||0,proposer:r[7],assistants:r[22]?JSON.parse(r[22]):[],period:r[6],progressStatus:PROGRESS_STATUSES.includes(r[23])?r[23]:PROGRESS_STATUSES[0],disbursed:Number(r[24])||0})).sort((a,b)=>Number(a.id)-Number(b.id))}}
+function progress_(book,q){
+  const s=overview_(book),records=rows_(s),index=records.findIndex(r=>String(r[0]).padStart(2,'0')===q.id);
+  if(index<0)throw Error('ไม่พบโครงการ');
+  if(!PROGRESS_STATUSES.includes(q.progressStatus))throw Error('สถานะดำเนินงานไม่ถูกต้อง');
+  const amount=Number(q.disbursed);
+  if(!Number.isFinite(amount)||amount<0||amount>1e12||Math.round(amount*100)!==amount*100)throw Error('ยอดเบิกจ่ายไม่ถูกต้อง');
+  const r=records[index],oldStatus=PROGRESS_STATUSES.includes(r[23])?r[23]:PROGRESS_STATUSES[0],oldAmount=Number(r[24])||0;
+  if(q.previousStatus!==oldStatus||Number(q.previousDisbursed)!==oldAmount)throw Object.assign(Error('ข้อมูลมีการเปลี่ยนแปลง กรุณาโหลดหน้าใหม่'),{status:409});
+  s.getRange(index+2,24,1,2).setValues([[q.progressStatus,amount]]);
+  s.getRange(index+2,25).setNumberFormat('#,##0.00');
+  s.getRange(index+2,15,1,2).setValues([[q.actor,new Date().toISOString()]]);
+  return {progressStatus:q.progressStatus,disbursed:amount};
 }
 function list_(book){
   const s=overview_(book);
@@ -307,7 +318,7 @@ function linkProjectName_(book,summary,row,name,title){
   const tab=book.getSheetByName(title);
   if(!tab)return;
   const link=SpreadsheetApp.newRichTextValue().setText(String(name)).setLinkUrl(book.getUrl()+'#gid='+tab.getSheetId()).build();
-  summary.getRange(row,3).setRichTextValue(link);
+  summary.getRange(row,3).setFormula('=HYPERLINK("#gid='+tab.getSheetId()+'","'+String(name).replace(/"/g,'""')+'")');
 }
 function linkOverviewProjects(){
   const book=SpreadsheetApp.openById(SHEET_ID),lock=LockService.getScriptLock();

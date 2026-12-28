@@ -37,6 +37,7 @@ function showProjects(projects) {
   });
   $('#detail').classList.add('hidden');
   renderResponsibilities(projects);
+  renderProgress(projects);
 }
 async function loadProjects() {
   try { showProjects((await api('/api/submissions')).rows); }
@@ -261,6 +262,25 @@ $('#logout').onclick = async () => {
 loadProjects();
 
 let responsibilityPeople;
+function renderProgress(projects){
+  const host=$('#progressRows');if(!host)return;
+  host.replaceChildren();
+  const statuses=['ยังไม่ถึงระยะเวลาดำเนินการ','ขออนุมัติโครงการแล้ว','อยู่ในระหว่างดำเนินการ','สิ้นสุดโครงการแล้ว'];
+  projects.slice().sort((a,b)=>Number(a.id)-Number(b.id)).forEach(project=>{
+    const row=document.createElement('tr'),balance=()=>Number(project.total||0)-Number(project.disbursed||0);
+    row.innerHTML='<td><b>'+escapeHtml(project.id)+'</b></td><td>'+escapeHtml(project.name)+'</td><td><select aria-label="สถานะดำเนินงานโครงการ '+escapeHtml(project.id)+'">'+statuses.map(status=>'<option value="'+status+'" '+(status===(project.progressStatus||statuses[0])?'selected':'')+'>'+status+'</option>').join('')+'</select></td><td><input type="number" min="0" step="0.01" aria-label="ยอดเบิกจ่ายโครงการ '+escapeHtml(project.id)+'" value="'+Number(project.disbursed||0)+'"></td><td class="right" data-balance>'+amountText(balance())+'</td><td><button type="button">บันทึก</button></td>';
+    const select=row.querySelector('select'),input=row.querySelector('input'),button=row.querySelector('button'),balanceCell=row.querySelector('[data-balance]');
+    input.oninput=()=>{balanceCell.textContent=amountText(Number(project.total||0)-Number(input.value||0));balanceCell.classList.toggle('budget-negative',Number(input.value)>Number(project.total||0))};
+    button.onclick=async()=>{
+      button.disabled=true;$('#progressStatus').textContent='กำลังบันทึกโครงการ '+project.id+'…';
+      try{
+        const result=await api('/api/submissions?action=progress','PATCH',{id:project.id,progressStatus:select.value,disbursed:Number(input.value),previousStatus:project.progressStatus||statuses[0],previousDisbursed:Number(project.disbursed||0)});
+        project.progressStatus=result.progressStatus;project.disbursed=result.disbursed;$('#progressStatus').textContent='บันทึกโครงการ '+project.id+' เรียบร้อยแล้ว';
+      }catch(error){$('#progressStatus').textContent=error.message}finally{button.disabled=false}
+    };
+    host.append(row);
+  });
+}
 async function renderResponsibilities(projects){
   const host=$('#responsibilityRows');
   host.replaceChildren();
