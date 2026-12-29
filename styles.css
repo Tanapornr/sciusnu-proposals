@@ -103,6 +103,11 @@
 .admin-expense-form .admin-activity-header input{margin-top:5px}
 .admin-expense-form .admin-activity-header td>div{display:flex;gap:8px;flex-wrap:wrap}
 .admin-expense-form .admin-activity-header button{font-size:.78rem;padding:9px 12px}
+.admin-expense-form .admin-activity-subtotal{display:block;margin:-6px 0 10px;padding:0 4px 16px;border-bottom:2px solid #ead8ca}
+.admin-expense-form .admin-activity-subtotal td{display:flex;justify-content:space-between;gap:12px;padding:10px 14px;background:#fff7f0;border-radius:9px;color:#8b461d;font-size:.86rem}
+.admin-expense-form .admin-activity-subtotal strong{white-space:nowrap}
+.admin-readonly-subtotal{background:#fff7f0;font-weight:600;color:#8b461d}
+.admin-readonly-subtotal td{border-top:1px solid #ead8ca!important}
 .admin-expense-form .expense-factor{display:flex;flex-direction:column;align-items:stretch;gap:4px;min-width:120px;flex:1;margin:0;font-weight:400;font-size:.78rem;color:#786b60}
 .admin-expense-form .expense-factor:has([data-field="wholeHours"]){flex-direction:row;gap:14px;flex:2;min-width:240px}
 .admin-expense-form .expense-factor>label{flex:1;font-weight:400;font-size:.78rem;color:#786b60;min-width:0}

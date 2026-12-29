@@ -214,13 +214,23 @@ function showDetail(project, editing = false) {
         groups.set(item.activityKey, group);
       }
     });
-    $('#expenseTotals').innerHTML = [...groups.values()].map(group => '<p>' + escapeHtml(group.name || 'ยังไม่ระบุชื่อกิจกรรม') + ' · ' + money(group.total) + '</p>').join('')
-      + '<div class="project-grand-total"><span>รวมทั้งโครงการ</span><strong>' + money(draft.reduce((sum, item) => sum + subtotal(item), 0)) + '</strong><small>ถัวเฉลี่ยทุกรายการ</small></div>';
+    groups.forEach((group, key) => {
+      const amount = form.querySelector('[data-activity-total="' + key + '"]');
+      if (amount) amount.textContent = money(group.total);
+    });
+    $('#expenseTotals').innerHTML = '<div class="project-grand-total"><span>รวมทั้งโครงการ</span><strong>' + money(draft.reduce((sum, item) => sum + subtotal(item), 0)) + '</strong><small>ถัวเฉลี่ยทุกรายการ</small></div>';
   }
   function renderItems() {
     $('#expenses').innerHTML = draft.map((item, index) => {
+      const activityOrder = multi ? [...new Set(draft.map(row => row.activityKey))].indexOf(item.activityKey) + 1 : 0;
+      const itemOrder = multi ? draft.slice(0, index).filter(row => row.activityKey === item.activityKey).length + 1 : index + 1;
       const activityHeader = editable && multi && (index === 0 || item.activityKey !== draft[index - 1].activityKey)
-        ? '<tr class="admin-activity-header"><td><label>ชื่อกิจกรรม<input data-activity-name="' + item.activityKey + '" value="' + escapeHtml(item.activityName) + '" required maxlength="150" ' + (editable ? '' : 'readonly') + '></label>' + (editable ? '<div><button type="button" class="secondary" data-action="addActivityItem" data-activity-key="' + item.activityKey + '">เพิ่มรายการในกิจกรรม</button><button type="button" class="danger" data-action="removeActivity" data-activity-key="' + item.activityKey + '">ลบกิจกรรม</button></div>' : '') + '</td></tr>' : '';
+        ? '<tr class="admin-activity-header"><td><label>กิจกรรมที่ ' + activityOrder + ' · ชื่อกิจกรรม<input data-activity-name="' + item.activityKey + '" value="' + escapeHtml(item.activityName) + '" required maxlength="150"></label><div><button type="button" class="secondary" data-action="addActivityItem" data-activity-key="' + item.activityKey + '">เพิ่มรายการในกิจกรรม</button><button type="button" class="danger" data-action="removeActivity" data-activity-key="' + item.activityKey + '">ลบกิจกรรม</button></div></td></tr>' : '';
+      const activityFooter = multi && (index === draft.length - 1 || item.activityKey !== draft[index + 1].activityKey)
+        ? editable
+          ? '<tr class="admin-activity-subtotal"><td><span>รวมกิจกรรมที่ ' + activityOrder + '</span><strong data-activity-total="' + item.activityKey + '"></strong></td></tr>'
+          : '<tr class="admin-readonly-subtotal"><td colspan="4">รวมกิจกรรมที่ ' + activityOrder + '</td><td class="right" data-activity-total="' + item.activityKey + '"></td></tr>'
+        : '';
       const dayChoice = editable && item.category === 'overtime' ? '<label>ประเภทวัน<select data-day-type><option value="weekday" '+(item.dayType!=='holiday'?'selected':'')+'>วันธรรมดา</option><option value="holiday" '+(item.dayType==='holiday'?'selected':'')+'>วันเสาร์–อาทิตย์/วันหยุดนักขัตฤกษ์</option></select></label>' : '';
       const billing = editable && item.category === 'allowance' ? '<label>หน่วยคำนวณ<select data-billing><option value="day" '+(item.billingUnit!=='meal'?'selected':'')+'>วัน</option><option value="meal" '+(item.billingUnit==='meal'?'selected':'')+'>มื้อ</option></select></label>' : '';
       const souvenir = editable && item.category === 'souvenir' ? '<label>คิดตาม<select data-souvenir-unit><option value="person" '+(item.souvenirUnit!=='place'?'selected':'')+'>คน</option><option value="place" '+(item.souvenirUnit==='place'?'selected':'')+'>สถานที่</option></select></label>' : '';
@@ -233,9 +243,9 @@ function showDetail(project, editing = false) {
         '<label class="expense-factor" data-factor="' + position + '"><span>' + escapeHtml(factor.unit) + '</span>' +
         input('จำนวน '+factor.unit, 'quantity', factor.quantity, 'type="number" required min="0" step="any"') + '</label>').join('')
         : item.factors.map(factor => escapeHtml(numberText(factor.quantity) + ' ' + factor.unit)).join(' × ');
-      return activityHeader + '<tr class="admin-budget-row" data-row="' + index + '"><td class="admin-row-number">' + (index + 1) + '</td>' + nameCells + '<td class="admin-calculation">' + dayChoice + billing + souvenir + factors
+      return activityHeader + '<tr class="admin-budget-row" data-row="' + index + '"><td class="admin-row-number">' + itemOrder + '</td>' + nameCells + '<td class="admin-calculation">' + dayChoice + billing + souvenir + factors
         + '</td><td class="right" data-total="' + index + '"></td>'
-        + (editable ? '<td class="admin-remove"><button type="button" class="danger" data-action="removeItem" aria-label="ลบรายการ">×</button></td>' : '') + '</tr>';
+        + (editable ? '<td class="admin-remove"><button type="button" class="danger" data-action="removeItem" aria-label="ลบรายการ">×</button></td>' : '') + '</tr>' + activityFooter;
     }).join('');
     renderTotals();
   }
