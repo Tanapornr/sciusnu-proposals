@@ -26,7 +26,7 @@ function showProjects(projects) {
   $('#metricCount').textContent = String(visible.length);
   const total = visible.reduce((sum, project) => sum + Number(project.total || 0), 0);
   $('#metricTotal').textContent = money(total);
-  const remaining = 9000000 - total;
+  const remaining = 178 * 50000 - total;
   $('#metricRemaining').textContent = money(remaining);
   $('#metricRemaining').className = remaining < 0 ? 'budget-negative' : 'budget-positive';
   $('#balanceLabel').textContent = remaining < 0 ? 'เกินวงเงินงบประมาณ' : 'งบประมาณคงเหลือ';
