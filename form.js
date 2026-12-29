@@ -157,8 +157,13 @@ function buildPrint() {
 }
 $('#print').onclick = () => { const error = validateActivities(); if (error) return $('#formStatus').textContent = error; if (!$('#form').reportValidity()) return; buildPrint(); window.print(); };
 $('#closeModal').onclick = () => $('#successModal').classList.add('hidden');
+$('#form').addEventListener('keydown', event => {
+  if (event.key === 'Enter' && event.target.matches('input, select')) event.preventDefault();
+});
 $('#form').onsubmit = async e => {
-  e.preventDefault(); const error = validateActivities(); if (error) return $('#formStatus').textContent = error;
+  e.preventDefault();
+  if (e.submitter?.id !== 'submit') return;
+  const error = validateActivities(); if (error) return $('#formStatus').textContent = error;
   $('#submit').disabled = true; $('#formStatus').textContent = 'กำลังส่งข้อมูล...';
   try {
     const response = await fetch('/api/submissions', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload()) });

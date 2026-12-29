@@ -122,7 +122,13 @@ function showDetail(project, editing = false) {
   const editable = canEdit && editing;
   const multi = project.department === 'โครงการจัดหลายกิจกรรม' || project.items.some(item => item.activityName);
   const draft = structuredClone(project.items);
+  let activityNumber = 0, previousActivity;
   draft.forEach(item => {
+    if (multi) {
+      if (item.activityName !== previousActivity) activityNumber++;
+      item.activityKey = activityNumber;
+      previousActivity = item.activityName;
+    }
     item.category = Object.keys(categories).find(key => categories[key].title === item.name) || (String(item.name).startsWith(categories.souvenir.title) ? 'souvenir' : '');
     if(item.category === 'overtime') item.dayType = item.factors.some(f=>f.unit.includes('นักขัตฤกษ์')) ? 'holiday' : 'weekday';
     if(item.category === 'allowance') item.billingUnit = item.factors.some(f => f.unit === 'มื้อ' || f.unit === 'มื้อ/วัน' || f.unit === 'บาท/คน/มื้อ') ? 'meal' : 'day';
@@ -148,10 +154,13 @@ function showDetail(project, editing = false) {
     + (multi ? '<th>กิจกรรม</th>' : '') + '<th>รายการ</th><th>วิธีคำนวณ</th><th class="right">จำนวนเงิน (บาท)</th>' + (editable ? '<th></th>' : '')
     + '</tr></thead><tbody id="expenses"></tbody></table></div><div id="expenseTotals"></div><p class="additional-project-notes">หมายเหตุเพิ่มเติม ' + escapeHtml(project.notes || '-')
     + '</p><div class="row-actions">'
-    + (editable ? '<button type="button" class="secondary" id="addExpense">เพิ่มรายการ</button><button type="submit" class="secondary" id="saveBudget">บันทึกงบ</button><button type="submit" id="approveBudget">บันทึกและอนุมัติ</button>' : '')
+    + (editable ? '<button type="button" class="secondary" id="addExpense">เพิ่มรายการ</button>' + (multi ? '<button type="button" class="secondary" id="addAdminActivity">เพิ่มกิจกรรม</button>' : '') + '<button type="submit" class="secondary" id="saveBudget">บันทึกงบ</button><button type="submit" id="approveBudget">บันทึกและอนุมัติ</button>' : '')
     + (approved && project.emailStatus && project.emailStatus !== 'ส่งแล้ว' ? '<button type="submit" id="retryNotice">ส่งอีเมลแจ้งผลอีกครั้ง</button>' : '')
     + '</div><p id="detailStatus" class="status" role="status"></p></form>';
   const form = $('#expenseForm');
+  form.addEventListener('keydown', event => {
+    if (event.key === 'Enter' && event.target.matches('input, select')) event.preventDefault();
+  });
   if(editable){
     const nameInput=document.createElement('input');
     nameInput.id='editProjectName'; nameInput.value=project.name; nameInput.maxLength=200; nameInput.required=true; nameInput.setAttribute('aria-label','ชื่อโครงการ');
@@ -198,18 +207,25 @@ function showDetail(project, editing = false) {
     draft.forEach((item, index) => {
       const total = subtotal(item);
       form.querySelector('[data-total="' + index + '"]').textContent = amountText(total);
-      if (item.activityName) groups.set(item.activityName, (groups.get(item.activityName) || 0) + total);
+      if (multi) {
+        const group = groups.get(item.activityKey) || { name: item.activityName, total: 0 };
+        group.name = item.activityName;
+        group.total += total;
+        groups.set(item.activityKey, group);
+      }
     });
-    $('#expenseTotals').innerHTML = [...groups].map(([name, total]) => '<p>' + escapeHtml(name) + ' · ' + money(total) + '</p>').join('')
+    $('#expenseTotals').innerHTML = [...groups.values()].map(group => '<p>' + escapeHtml(group.name || 'ยังไม่ระบุชื่อกิจกรรม') + ' · ' + money(group.total) + '</p>').join('')
       + '<div class="project-grand-total"><span>รวมทั้งโครงการ</span><strong>' + money(draft.reduce((sum, item) => sum + subtotal(item), 0)) + '</strong><small>ถัวเฉลี่ยทุกรายการ</small></div>';
   }
   function renderItems() {
     $('#expenses').innerHTML = draft.map((item, index) => {
+      const activityHeader = editable && multi && (index === 0 || item.activityKey !== draft[index - 1].activityKey)
+        ? '<tr class="admin-activity-header"><td><label>ชื่อกิจกรรม<input data-activity-name="' + item.activityKey + '" value="' + escapeHtml(item.activityName) + '" required maxlength="150" ' + (editable ? '' : 'readonly') + '></label>' + (editable ? '<div><button type="button" class="secondary" data-action="addActivityItem" data-activity-key="' + item.activityKey + '">เพิ่มรายการในกิจกรรม</button><button type="button" class="danger" data-action="removeActivity" data-activity-key="' + item.activityKey + '">ลบกิจกรรม</button></div>' : '') + '</td></tr>' : '';
       const dayChoice = editable && item.category === 'overtime' ? '<label>ประเภทวัน<select data-day-type><option value="weekday" '+(item.dayType!=='holiday'?'selected':'')+'>วันธรรมดา</option><option value="holiday" '+(item.dayType==='holiday'?'selected':'')+'>วันเสาร์–อาทิตย์/วันหยุดนักขัตฤกษ์</option></select></label>' : '';
       const billing = editable && item.category === 'allowance' ? '<label>หน่วยคำนวณ<select data-billing><option value="day" '+(item.billingUnit!=='meal'?'selected':'')+'>วัน</option><option value="meal" '+(item.billingUnit==='meal'?'selected':'')+'>มื้อ</option></select></label>' : '';
       const souvenir = editable && item.category === 'souvenir' ? '<label>คิดตาม<select data-souvenir-unit><option value="person" '+(item.souvenirUnit!=='place'?'selected':'')+'>คน</option><option value="place" '+(item.souvenirUnit==='place'?'selected':'')+'>สถานที่</option></select></label>' : '';
-      const names = [['activityName', 'ชื่อกิจกรรม', 150], ['name', 'ชื่อรายการค่าใช้จ่าย', 300]];
-      const nameCells = names.filter(([field]) => field !== 'activityName' || multi).map(([field, label, max]) =>
+      const names = !editable && multi ? [['activityName', 'ชื่อกิจกรรม', 150], ['name', 'ชื่อรายการค่าใช้จ่าย', 300]] : [['name', 'ชื่อรายการค่าใช้จ่าย', 300]];
+      const nameCells = names.map(([field, label, max]) =>
         '<td>' + (editable ? (field === 'name' ? '<select aria-label="ประเภทรายการ" data-category><option value="">เลือกประเภทค่าใช้จ่าย</option>' + Object.entries(categories).map(([key,type]) => '<option value="'+key+'" '+(item.category===key?'selected':'')+'>'+escapeHtml(type.title)+'</option>').join('')+'</select>' : '') + input(label, field, item[field], 'required maxlength="' + max + '"') : (field === 'name' ? expenseName(item[field]) : escapeHtml(item[field]))) + '</td>').join('');
       const factors = editable ? item.factors.map((factor, position) =>
         factor.unit === 'ชั่วโมง' && categories[item.category]?.minutes ?
@@ -217,7 +233,7 @@ function showDetail(project, editing = false) {
         '<label class="expense-factor" data-factor="' + position + '"><span>' + escapeHtml(factor.unit) + '</span>' +
         input('จำนวน '+factor.unit, 'quantity', factor.quantity, 'type="number" required min="0" step="any"') + '</label>').join('')
         : item.factors.map(factor => escapeHtml(numberText(factor.quantity) + ' ' + factor.unit)).join(' × ');
-      return '<tr class="admin-budget-row" data-row="' + index + '"><td class="admin-row-number">' + (index + 1) + '</td>' + nameCells + '<td class="admin-calculation">' + dayChoice + billing + souvenir + factors
+      return activityHeader + '<tr class="admin-budget-row" data-row="' + index + '"><td class="admin-row-number">' + (index + 1) + '</td>' + nameCells + '<td class="admin-calculation">' + dayChoice + billing + souvenir + factors
         + '</td><td class="right" data-total="' + index + '"></td>'
         + (editable ? '<td class="admin-remove"><button type="button" class="danger" data-action="removeItem" aria-label="ลบรายการ">×</button></td>' : '') + '</tr>';
     }).join('');
@@ -260,6 +276,13 @@ function showDetail(project, editing = false) {
     renderItems();
   };
   form.oninput = event => {
+    if (event.target.hasAttribute('data-activity-name')) {
+      const key = Number(event.target.dataset.activityName);
+      draft.filter(item => item.activityKey === key).forEach(item => { item.activityName = event.target.value; });
+      dirty = true;
+      renderTotals();
+      return;
+    }
     const field = event.target.dataset.field;
     if (!field) return;
     const item = draft[Number(event.target.closest('[data-row]').dataset.row)];
@@ -277,7 +300,18 @@ function showDetail(project, editing = false) {
     if (!editable || !button || button.type !== 'button') return;
     if (button.id === 'addExpense') {
       if (draft.length >= 200) return;
-      draft.push({ category: 'speaker', name: categories.speaker.title, activityName: '', factors: categoryFactors('speaker') });
+      const last = draft.at(-1);
+      draft.push({ category: 'speaker', name: categories.speaker.title, activityName: multi ? last?.activityName || '' : '', activityKey: multi ? (last ? last.activityKey : ++activityNumber) : undefined, factors: categoryFactors('speaker') });
+    } else if (button.id === 'addAdminActivity') {
+      if (draft.length >= 200) return;
+      draft.push({ category: 'speaker', name: categories.speaker.title, activityName: '', activityKey: ++activityNumber, factors: categoryFactors('speaker') });
+    } else if (button.dataset.action === 'addActivityItem') {
+      if (draft.length >= 200) return;
+      const key = Number(button.dataset.activityKey), end = draft.findLastIndex(item => item.activityKey === key);
+      draft.splice(end + 1, 0, { category: 'speaker', name: categories.speaker.title, activityName: draft[end].activityName, activityKey: key, factors: categoryFactors('speaker') });
+    } else if (button.dataset.action === 'removeActivity') {
+      const key = Number(button.dataset.activityKey);
+      for (let i = draft.length - 1; i >= 0; i--) if (draft[i].activityKey === key) draft.splice(i, 1);
     } else {
       const index = Number(button.closest('[data-row]').dataset.row);
       if (button.dataset.action === 'removeItem') draft.splice(index, 1);
@@ -287,6 +321,7 @@ function showDetail(project, editing = false) {
   };
   form.onsubmit = async event => {
     event.preventDefault();
+    if (!['saveBudget', 'approveBudget', 'retryNotice'].includes(event.submitter?.id)) return;
     if (disabled || (!editable && event.submitter?.id !== 'retryNotice')) return;
     const approve = event.submitter?.id === 'approveBudget' || approved;
     if (!draft.length && (!approve || dirty)) {

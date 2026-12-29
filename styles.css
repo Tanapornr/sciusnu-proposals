@@ -94,6 +94,15 @@
 .admin-expense-form .admin-remove{grid-column:4;grid-row:1;padding-top:4px}
 .admin-expense-form .admin-remove button{padding:5px 10px;font-size:1.2rem}
 .admin-expense-form .admin-calculation{grid-column:2/-1;display:flex;flex-wrap:wrap;gap:14px;margin-top:4px}
+.admin-expense-form .admin-calculation{grid-row:2;min-width:0;align-items:end}
+.admin-expense-form .admin-calculation>label:not(.expense-factor){flex:0 0 100%;font-size:.78rem;color:#786b60}
+.admin-expense-form .admin-calculation>label:not(.expense-factor) select{margin-top:5px;max-width:220px}
+.admin-expense-form .admin-activity-header{display:block;margin:12px 0 -6px;padding:14px 16px;background:#fff7f0;border:1px solid #f1dccd;border-radius:10px}
+.admin-expense-form .admin-activity-header td{display:flex;align-items:end;justify-content:space-between;gap:14px;flex-wrap:wrap}
+.admin-expense-form .admin-activity-header label{flex:1;min-width:220px;font-size:.8rem}
+.admin-expense-form .admin-activity-header input{margin-top:5px}
+.admin-expense-form .admin-activity-header td>div{display:flex;gap:8px;flex-wrap:wrap}
+.admin-expense-form .admin-activity-header button{font-size:.78rem;padding:9px 12px}
 .admin-expense-form .expense-factor{display:flex;flex-direction:column;align-items:stretch;gap:4px;min-width:120px;flex:1;margin:0;font-weight:400;font-size:.78rem;color:#786b60}
 .admin-expense-form .expense-factor:has([data-field="wholeHours"]){flex-direction:row;gap:14px;flex:2;min-width:240px}
 .admin-expense-form .expense-factor>label{flex:1;font-weight:400;font-size:.78rem;color:#786b60;min-width:0}
