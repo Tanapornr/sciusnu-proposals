@@ -101,8 +101,10 @@ function detail_(book,p,id,items,existing){
     if(typeof value==='string'&&value.startsWith('='))row[i]="'"+value;
   }));
   const previous=tab.getLastRow();
+  tab.getRange(1,1,1,4).breakApart();
   tab.getRange(1,1,Math.max(previous,rows.length),4).clearFormat();
   tab.getRange(1,1,rows.length,4).setValues(rows);
+  tab.getRange(1,1,1,4).merge();
   tab.getRange(1,1,rows.length,4).setFontFamily('TH SarabunPSK').setFontSize(16).setVerticalAlignment('middle').setWrap(true);
   if(previous>rows.length)tab.getRange(rows.length+1,1,previous-rows.length,4).clearContent();
  tab.setFrozenRows(4);
