@@ -1,4 +1,5 @@
 const SHEET_ID='1ivUPdP_ktsbN5tIJenM7MQ5gWtWfSJW7GFzwUjMMMI8',OVERVIEW='ภาพรวมโครงการ',PROJECT_FOLDER_ID='1Uc_S7fny8HAGAXcYgdN8cncMLSQvVkaH';
+const PENDING_PDF_FOLDER_ID='1uH78HHFnpSqj0END5OLYcCc3sN7O55-R',APPROVED_PDF_FOLDER_ID='1E161Hrp_d7lkpADDa9Q2Fn0kj-HvmY63';
 const HEADERS=['รหัสโครงการ','วันที่ส่ง','ชื่อโครงการ','ประเภท','วัตถุประสงค์','กลุ่มเป้าหมาย','ระยะเวลาดำเนินงาน','ผู้เสนอโครงการ','การจัดโครงการ','งบประมาณรวม','รายละเอียดค่าใช้จ่าย JSON','หมายเหตุ','สถานะ','แท็บรายละเอียด','แก้ไขโดย','แก้ไขเมื่อ','อนุมัติโดย','อนุมัติเมื่อ','อีเมลแจ้งผล','ลายนิ้วมืองบตั้งต้น','อีเมลผู้เสนอ','รายการที่เสนอเดิม JSON','ผู้ร่วมรับผิดชอบ JSON','สถานะดำเนินงาน','ยอดเบิกจ่าย','ผู้ร่วมที่แจ้งแล้ว JSON','ปีงบประมาณ'];
 const PROGRESS_STATUSES=['ยังไม่ถึงระยะเวลาดำเนินการ','ขออนุมัติโครงการแล้ว','อยู่ในระหว่างดำเนินการ','สิ้นสุดโครงการแล้ว'];
 const COLLABORATOR_EMAILS_ENABLED=false;
@@ -205,7 +206,7 @@ function authorizeProject(){
   ScriptApp.requireAllScopes(ScriptApp.AuthMode.FULL);
 }
 function archiveProjectPdf_(id,approved,pdf){
-  const folder=DriveApp.getFolderById(PROJECT_FOLDER_ID);
+  const folder=DriveApp.getFolderById(approved?APPROVED_PDF_FOLDER_ID:PENDING_PDF_FOLDER_ID);
   const name='โครงการ-'+id+'-'+(approved?'อนุมัติแล้ว':'รออนุมัติ')+'.pdf';
   const existing=folder.getFilesByName(name);
   if(existing.hasNext())return existing.next().getId();
@@ -213,11 +214,12 @@ function archiveProjectPdf_(id,approved,pdf){
 }
 function archiveExistingProjectPdfs(){
   const book=SpreadsheetApp.openById(SHEET_ID),rows=rows_(overview_(book));
-  const folder=DriveApp.getFolderById(PROJECT_FOLDER_ID),result={created:0,existing:0,errors:[]};
+  const result={created:0,existing:0,errors:[]};
   for(const row of rows){
     if(row[0]==='')continue;
     const id=String(row[0]).padStart(2,'0'),approved=row[12]==='อนุมัติแล้ว';
     const name='โครงการ-'+id+'-'+(approved?'อนุมัติแล้ว':'รออนุมัติ')+'.pdf';
+    const folder=DriveApp.getFolderById(approved?APPROVED_PDF_FOLDER_ID:PENDING_PDF_FOLDER_ID);
     if(folder.getFilesByName(name).hasNext()){result.existing++;continue}
     if(result.created>=3)break;
     try{const p=readProject_(book,row);archiveProjectPdf_(id,approved,sendPdf_(p,id,p.items,p.total,approved,false,true));result.created++}
@@ -294,7 +296,7 @@ function sendPdf_(p,id,items,total,approved,preview,returnOnly){
   }
   doc.saveAndClose();
   const pdf=doc.getAs('application/pdf').setName('แบบเสนอโครงการ-'+id+'.pdf');
-  if(preview){const file=DriveApp.getFolderById(PROJECT_FOLDER_ID).createFile(pdf);console.log(file.getUrl());return file.getUrl()}
+  if(preview){const file=DriveApp.getFolderById(approved?APPROVED_PDF_FOLDER_ID:PENDING_PDF_FOLDER_ID).createFile(pdf);console.log(file.getUrl());return file.getUrl()}
   if(returnOnly)return pdf;
   const subject=approved?'อนุมัติและปรับงบประมาณโครงการ วมว. เลขที่ '+id:'เสนอโครงการ วมว. เลขที่ '+id;
   const message=approved?'โครงการ '+p.name+' ได้รับการอนุมัติและปรับงบประมาณเรียบร้อยแล้ว แนบเอกสาร PDF ฉบับปรับปรุงมาด้วย':'ขอเสนอโครงการ '+p.name;
