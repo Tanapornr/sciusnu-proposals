@@ -103,11 +103,12 @@ function detail_(book,p,id,items,existing){
   const previous=tab.getLastRow();
   tab.getRange(1,1,Math.max(previous,rows.length),4).clearFormat();
   tab.getRange(1,1,rows.length,4).setValues(rows);
+  tab.getRange(1,1,rows.length,4).setFontFamily('TH SarabunPSK').setFontSize(16).setVerticalAlignment('middle').setWrap(true);
   if(previous>rows.length)tab.getRange(rows.length+1,1,previous-rows.length,4).clearContent();
  tab.setFrozenRows(4);
   [120,390,360,170].forEach((n,i)=>tab.setColumnWidth(i+1,n));
-  tab.getRange(1,1,1,4).setFontWeight('bold').setFontSize(14).setBackground('#fff0e5');
-  tab.getRange(4,1,1,4).setFontWeight('bold').setBackground('#f8e3d3');
+  tab.getRange(1,1,1,4).setFontWeight('bold').setFontSize(18).setBackground('#fff0e5');
+  tab.getRange(4,1,1,4).setFontWeight('bold').setFontSize(18).setBackground('#f8e3d3');
   heads.forEach(n=>tab.getRange(n,1,1,4).setFontWeight('bold').setBackground('#fff3e9'));
   subs.forEach(n=>tab.getRange(n,1,1,4).setFontWeight('bold').setBackground('#fff7ef'));
   tab.getRange(rows.length,1,1,4).setFontWeight('bold').setBackground('#f7d4bb');
@@ -118,6 +119,8 @@ function submit_(book,p){
   const s=overview_(book),id=nextId_(s),items=p.items.map(it=>({name:String(it.name),activityName:String(it.activityName||''),factors:it.factors,total:amount_(it.total)}));
   const total=items.reduce((n,it)=>n+it.total,0),title=detail_(book,p,id,items);
   s.appendRow([id,new Date(),p.name,p.type,p.objectives,p.target,p.period,p.proposer,p.department,total,JSON.stringify(items),p.notes||'','รออนุมัติ',title,'','','','','',budgetKey_(items),p.proposerEmail||'',JSON.stringify(items),'','','','',fiscalYear_()]);
+  s.getRange(s.getLastRow(),1,1,HEADERS.length).setFontFamily('TH SarabunPSK').setFontSize(16).setVerticalAlignment('middle').setWrap(true);
+  s.getRange(s.getLastRow(),1,1,HEADERS.length).setBorder(true,true,true,true,false,true,'#ded1c7',SpreadsheetApp.BorderStyle.SOLID);
   s.getRange(s.getLastRow(),1).setNumberFormat('@').setValue(id);
   s.getRange(s.getLastRow(),2).setNumberFormat('dd/MM/yyyy HH:mm:ss');
   linkProjectName_(book,s,s.getLastRow(),p.name,title);
@@ -432,10 +435,13 @@ function syncResponsibilities_(book){
     const assistants=row[22]?JSON.parse(row[22]):[];
     return [String(row[0]).padStart(2,'0'),row[2],Number(row[9]||0),row[7],...Array.from({length:4},(_,i)=>assistants[i]||''),row[6],row[12]==='อนุมัติแล้ว'?'อนุมัติแล้ว':'รออนุมัติ'];
   })];
+  if(records.length)tab.getRange(2,1,records.length,1).setNumberFormat('@');
   tab.getRange(1,1,values.length,10).setValues(values.map(row=>row.map(value=>typeof value==='string'&&value.startsWith('=')?"'"+value:value)));
+  tab.getRange(1,1,values.length,10).setFontFamily('TH SarabunPSK').setFontSize(16).setVerticalAlignment('middle');
+  tab.getRange(1,1,values.length,10).setBorder(true,true,true,true,true,true,'#ded1c7',SpreadsheetApp.BorderStyle.SOLID);
   if(tab.getLastRow()>values.length)tab.getRange(values.length+1,1,tab.getLastRow()-values.length,10).clearContent();
   tab.setFrozenRows(1);tab.setFrozenColumns(2);
-  tab.getRange(1,1,1,10).setBackground('#f8e3d3').setFontWeight('bold');
+  tab.getRange(1,1,1,10).setBackground('#f8e3d3').setFontWeight('bold').setFontSize(18);
   tab.getRange(1,1,values.length,10).setWrap(true).setVerticalAlignment('top');
   tab.setColumnWidth(1,95);tab.setColumnWidth(2,350);tab.setColumnWidth(3,145);
   for(let col=4;col<=8;col++)tab.setColumnWidth(col,230);
