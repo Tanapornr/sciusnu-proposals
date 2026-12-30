@@ -122,10 +122,14 @@ function submit_(book,p){
   s.getRange(s.getLastRow(),2).setNumberFormat('dd/MM/yyyy HH:mm:ss');
   linkProjectName_(book,s,s.getLastRow(),p.name,title);
   syncResponsibilities_(book);
-  let emailSent=false,emailWarning='';
-  if(p.proposerEmail){try{sendPdf_(p,id,items,total,false);emailSent=true}catch(error){emailWarning=mailError_(error)}}
-  else emailWarning='ไม่พบอีเมลผู้เสนอ';
-  return{id,total,emailSent,emailWarning};
+  let emailSent=false,emailWarning='',pdfSaved=false,pdfWarning='';
+  try{
+    const pdf=sendPdf_(p,id,items,total,false,false,true);
+    try{archiveProjectPdf_(id,false,pdf);pdfSaved=true}catch(error){pdfWarning=mailError_(error)}
+    if(p.proposerEmail){try{sendProjectMail_(p,id,total,'ขอเสนอโครงการ '+p.name,pdf,'เสนอโครงการ วมว. เลขที่ '+id);emailSent=true}catch(error){emailWarning=mailError_(error)}}
+    else emailWarning='ไม่พบอีเมลผู้เสนอ';
+  }catch(error){pdfWarning=mailError_(error);emailWarning=pdfWarning}
+  return{id,total,emailSent,emailWarning,pdfSaved,pdfWarning};
 }
 function review_(book,q){
   const s=overview_(book),rows=rows_(s);
@@ -170,9 +174,11 @@ function review_(book,q){
   if(!q.approve)return {approved:false,project:latest()};
   if(row[18]==='ส่งแล้ว')return {approved:true,emailSent:true,project:latest()};
   try{
-    if(!email)throw Error('ไม่พบอีเมลผู้เสนอ');
     const p={...project,proposerEmail:email};
-    if(budgetChanged)sendPdf_(p,id,items,total,true);
+    const pdf=sendPdf_(p,id,items,total,true,false,true);
+    archiveProjectPdf_(id,true,pdf);
+    if(!email)throw Error('ไม่พบอีเมลผู้เสนอ');
+    if(budgetChanged)sendProjectMail_(p,id,total,'โครงการ '+p.name+' ได้รับการอนุมัติและปรับงบประมาณเรียบร้อยแล้ว',pdf,'อนุมัติและปรับงบประมาณโครงการ วมว. เลขที่ '+id);
     else sendProjectMail_(p,id,total,'อนุมัติโครงการเรียบร้อยแล้ว');
   }catch(error){
     s.getRange(i+2,19).setValue('ส่งไม่สำเร็จ');
@@ -192,6 +198,27 @@ function mailError_(error){
 }
 function authorizeProject(){
   ScriptApp.requireAllScopes(ScriptApp.AuthMode.FULL);
+}
+function archiveProjectPdf_(id,approved,pdf){
+  const folder=DriveApp.getFolderById(PROJECT_FOLDER_ID);
+  const name='โครงการ-'+id+'-'+(approved?'อนุมัติแล้ว':'รออนุมัติ')+'.pdf';
+  const existing=folder.getFilesByName(name);
+  if(existing.hasNext())return existing.next().getId();
+  return folder.createFile(pdf.copyBlob().setName(name)).getId();
+}
+function archiveExistingProjectPdfs(){
+  const book=SpreadsheetApp.openById(SHEET_ID),rows=rows_(overview_(book));
+  const folder=DriveApp.getFolderById(PROJECT_FOLDER_ID),result={created:0,existing:0,errors:[]};
+  for(const row of rows){
+    if(row[0]==='')continue;
+    const id=String(row[0]).padStart(2,'0'),approved=row[12]==='อนุมัติแล้ว';
+    const name='โครงการ-'+id+'-'+(approved?'อนุมัติแล้ว':'รออนุมัติ')+'.pdf';
+    if(folder.getFilesByName(name).hasNext()){result.existing++;continue}
+    if(result.created>=3)break;
+    try{const p=readProject_(book,row);archiveProjectPdf_(id,approved,sendPdf_(p,id,p.items,p.total,approved,false,true));result.created++}
+    catch(error){result.errors.push(id+': '+String(error.message||error))}
+  }
+  console.log(JSON.stringify(result));return result;
 }
 function sendPdf_(p,id,items,total,approved,preview,returnOnly){
   const doc=DocumentApp.create('แบบเสนอโครงการ '+id+' '+p.name);

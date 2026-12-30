@@ -170,6 +170,7 @@ $('#form').onsubmit = async e => {
     const result = await response.json(); if (!response.ok) throw Error(result.error || 'ส่งข้อมูลไม่สำเร็จ');
     $('#successMessage').innerHTML = '<span class="success-project">โครงการ ' + safe(result.id) + '</span>'
       + '<span class="success-budget">งบประมาณ <strong>' + safe(money(result.total)) + '</strong></span>'
+      + (result.pdfSaved ? '<span class="success-email">บันทึก PDF หลักฐานใน Google Drive แล้ว</span>' : (result.pdfWarning ? '<span class="success-email success-warning">บันทึก PDF ใน Google Drive ไม่สำเร็จ<br>' + safe(result.pdfWarning) + '</span>' : ''))
       + (result.emailSent ? '<span class="success-email">ส่ง PDF ไปยังอีเมลผู้เสนอแล้ว</span>' : (result.emailWarning ? '<span class="success-email success-warning">อีเมลยังส่งไม่สำเร็จ<br>' + safe(result.emailWarning) + '</span>' : ''));
     $('#successModal').classList.remove('hidden'); $('#formStatus').textContent = '';
     $('#form').reset(); activities = [newActivity()]; render();
